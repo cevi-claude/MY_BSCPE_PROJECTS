@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { ArrowDownLeft, HandHeart, Plus, Receipt } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { formatDate, formatPeso, toCents } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards";
 import { ChargeForm, type MemberOption } from "@/components/finance/charge-form";
 import { ContributionForm } from "@/components/finance/contribution-form";
 import { DeleteButton } from "@/components/finance/delete-button";
-import { ObligationsTable, type BalanceRow } from "@/components/finance/obligations-table";
+import { IconTile, List, Row, Section } from "@/components/dashboard/parts";
 import { deletePayment } from "./actions";
 
 export const instant = false;
@@ -20,8 +22,13 @@ type Payment = {
   obligation: { type: string; description: string | null } | null;
 };
 
-export default async function FinancePage() {
+// A summary styled as a real button; the panel opens below it (native <details>, works without JS).
+const panelButton =
+  "flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold [&::-webkit-details-marker]:hidden";
+
+export default async function FinancePage({ searchParams }: PageProps<"/finance">) {
   const { role } = await requireRole("admin", "officer");
+  const { charge } = await searchParams; // dashboard "Charge" quick action opens the form
   const supabase = await createClient();
   // All members (inactive too: their unpaid rows still need names); forms get only active ones.
   const [{ data: everyone }, { data: outstanding }, { data: payments }] = await Promise.all([
@@ -33,64 +40,67 @@ export default async function FinancePage() {
       .order("paid_at", { ascending: false })
       .limit(25),
   ]);
-  const members = (everyone ?? []).filter((m) => m.active);
-  const names = new Map((everyone ?? []).map((m) => [m.id as string, m.full_name as string]));
+  const members = (everyone ?? []).filter((m) => m.active) as MemberOption[];
+  const names = Object.fromEntries((everyone ?? []).map((m) => [m.id as string, m.full_name as string]));
   const rows = (outstanding ?? []) as BalanceRow[];
-  const totalOutstanding = rows.reduce((s, r) => s + toCents(r.remaining), 0);
+  const total = rows.reduce((s, r) => s + toCents(r.remaining), 0);
+  const people = new Set(rows.map((r) => r.member_id)).size;
   const isAdmin = role === "admin";
 
   return (
-    <div className="grid max-w-5xl gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Finance</h1>
-        <Link href="/expenses" className="text-sm underline-offset-4 hover:underline">Expenses →</Link>
+    <div className="mx-auto grid max-w-6xl gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl leading-tight font-extrabold tracking-tight">Finance</h1>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-bold text-owed tabular-nums">{formatPeso(total)}</span> unpaid from {people} {people === 1 ? "person" : "people"}
+          </p>
+        </div>
+        <Link href="/expenses" className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold">
+          <Receipt className="size-4" aria-hidden /> Expenses
+        </Link>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <details className="rounded-lg border p-4">
-          <summary className="cursor-pointer text-sm font-medium">Charge members (dues, collectibles, fines)</summary>
-          <div className="pt-4"><ChargeForm members={(members ?? []) as MemberOption[]} /></div>
+        <details id="charge" open={!!charge} className="group rounded-2xl border bg-card open:p-4">
+          <summary className={`${panelButton} bg-primary text-primary-foreground group-open:mb-4`}>
+            <Plus className="size-4" aria-hidden /> Charge members
+          </summary>
+          <ChargeForm members={members} />
         </details>
-        <details className="rounded-lg border p-4">
-          <summary className="cursor-pointer text-sm font-medium">Record a contribution</summary>
-          <div className="pt-4"><ContributionForm members={(members ?? []) as MemberOption[]} /></div>
+        <details className="group rounded-2xl border bg-card open:p-4">
+          <summary className={`${panelButton} bg-brand-soft text-brand-strong group-open:mb-4`}>
+            <HandHeart className="size-4" aria-hidden /> Record a contribution
+          </summary>
+          <ContributionForm members={members} />
         </details>
       </div>
 
-      <section className="grid gap-2">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-semibold">Unpaid</h2>
-          <p className="text-sm text-muted-foreground">{formatPeso(totalOutstanding)} outstanding</p>
-        </div>
-        <ObligationsTable rows={rows} memberNames={names} canPay canDelete={isAdmin} />
-      </section>
+      <Section title="Unpaid">
+        <ChargeCards rows={rows} names={names} canPay canDelete={isAdmin} />
+      </Section>
 
-      <section className="grid gap-2">
-        <h2 className="font-semibold">Recent payments</h2>
-        <ul className="divide-y rounded-lg border text-sm">
+      <Section title="Recent payments">
+        <List empty="No payments yet.">
           {((payments ?? []) as unknown as Payment[]).map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2">
-              <div className="min-w-0">
-                <p className="truncate">
-                  {p.member_id ? names.get(p.member_id) : "Non-member"}
-                  <span className="text-muted-foreground">
-                    {" · "}
-                    {p.type === "contribution"
-                      ? `Contribution${p.description ? `: ${p.description}` : ""}`
-                      : [p.obligation?.type, p.obligation?.description].filter(Boolean).join(": ")}
-                  </span>
-                </p>
-                <p className="text-xs text-muted-foreground">{formatDate(p.paid_at)}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <span className="tabular-nums">{formatPeso(toCents(p.amount))}</span>
-                {isAdmin && <DeleteButton action={deletePayment.bind(null, p.id)} confirmText="Delete this payment? The charge becomes unpaid again." />}
-              </div>
-            </li>
+            <Row
+              key={p.id}
+              icon={<IconTile icon={ArrowDownLeft} tone="paid" />}
+              title={p.member_id ? names[p.member_id] ?? "Member" : "Non-member"}
+              sub={[
+                p.type === "contribution" ? `Contribution${p.description ? `: ${p.description}` : ""}` : [p.obligation?.type, p.obligation?.description].filter(Boolean).join(": "),
+                formatDate(p.paid_at),
+              ].filter(Boolean).join(" · ")}
+              end={
+                <span className="flex items-center gap-1">
+                  <span className="font-bold whitespace-nowrap text-paid tabular-nums">+{formatPeso(toCents(p.amount))}</span>
+                  {isAdmin && <DeleteButton action={deletePayment.bind(null, p.id)} confirmText="Delete this payment? The charge becomes unpaid again." />}
+                </span>
+              }
+            />
           ))}
-          {!payments?.length && <li className="px-3 py-6 text-center text-muted-foreground">No payments yet.</li>}
-        </ul>
-      </section>
+        </List>
+      </Section>
     </div>
   );
 }

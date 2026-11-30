@@ -1,186 +1,218 @@
-import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, HandCoins, Megaphone, Plus, ScrollText } from "lucide-react";
 import { isStaff, requireOrg } from "@/lib/auth";
 import { formatDate, formatPeso, toCents } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
-import { CategoryBars } from "@/components/dashboard/category-bars";
-import { ReminderList, type Reminder } from "@/components/reminders/reminder-list";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Chip, DateTile, Hero, IconTile, Initials, List, QuickActions, Row, Section, Stat } from "@/components/dashboard/parts";
 
 export const instant = false;
 
-type Summary = {
-  income: number;
-  expenses: number;
-  income_by_category: Record<string, number>;
-  unpaid_by_type: Record<string, number>;
+type Summary = { income: number; expenses: number; income_by_category: Record<string, number>; unpaid_by_type: Record<string, number> };
+const EMPTY: Summary = { income: 0, expenses: 0, income_by_category: {}, unpaid_by_type: {} };
+const TYPE_LABEL: Record<string, string> = { fine: "Fine", due: "Semester due", collectible: "Collectible" };
+
+// Request-time values (the page is dynamic, after the session check).
+const weekAgoISO = () => new Date(Date.now() - 7 * 864e5).toISOString();
+const greeting = () => {
+  const h = Number(new Intl.DateTimeFormat("en-PH", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Manila" }).format(new Date()));
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+};
+// "CLAUDE share" → "Claude": names are often typed in caps.
+const firstName = (full: string) => {
+  const w = full.trim().split(/\s+/)[0] ?? "";
+  return w ? w[0]!.toUpperCase() + w.slice(1).toLowerCase() : "there";
 };
 
-function Stat({ label, cents, note }: { label: string; cents: number; note?: string }) {
-  return (
-    <div className="rounded-lg border p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums">{formatPeso(cents)}</p>
-      {note && <p className="text-xs text-muted-foreground">{note}</p>}
-    </div>
-  );
-}
-
 export default async function DashboardPage() {
-  const { org, fullName, role, memberId, semester } = await requireOrg();
+  const { fullName, role, memberId, semester } = await requireOrg();
   const staff = isStaff(role);
   const supabase = await createClient();
   const today = todayManila();
+  const weekAgo = weekAgoISO();
+  const none = Promise.resolve({ data: null, count: null });
 
   const [
-    { data: sem },
-    { data: all },
-    { data: mine },
-    { count: eventCount },
-    { data: upcoming },
-    { data: recentPay },
-    { data: recentExp },
-    { data: dueReminders },
-    { data: news },
+    { data: sem }, { data: all }, { data: mine }, { count: eventCount }, { data: upcoming },
+    { data: recentPay }, { data: recentExp }, { data: dueReminders }, { data: news }, { data: week }, { data: owing }, { data: people },
   ] = await Promise.all([
-      supabase.rpc("finance_summary", { p_semester: semester?.id ?? null }),
-      supabase.rpc("finance_summary"),
-      memberId
-        ? supabase.from("obligation_balances").select("id, type, description, remaining").eq("member_id", memberId).gt("remaining", 0)
-        : Promise.resolve({ data: null }),
-      supabase.from("events").select("id", { count: "exact", head: true }).eq("semester_id", semester?.id ?? NO_SEMESTER),
-      supabase.from("events").select("id, name, date, venue").gte("date", today).order("date").limit(5),
-      staff
-        ? supabase.from("payments").select("id, amount, paid_at, type, description").order("paid_at", { ascending: false }).limit(6)
-        : Promise.resolve({ data: null }),
-      staff
-        ? supabase.from("expenses").select("id, amount, date, description").order("date", { ascending: false }).limit(6)
-        : Promise.resolve({ data: null }),
-      // Due today or overdue: what the PRO should post now.
-      staff
-        ? supabase
-            .from("reminders")
-            .select("id, platform, caption, due_date, status, posted_at, event:events(name)")
-            .eq("status", "pending")
-            .lte("due_date", today)
-            .order("due_date")
-        : Promise.resolve({ data: null }),
-      supabase.from("announcements").select("id, title, body, created_at").eq("status", "published").order("created_at", { ascending: false }).limit(3),
-    ]);
+    supabase.rpc("finance_summary", { p_semester: semester?.id ?? null }),
+    supabase.rpc("finance_summary"),
+    memberId ? supabase.from("obligation_balances").select("id, type, description, remaining, due_date").eq("member_id", memberId).gt("remaining", 0) : none,
+    supabase.from("events").select("id", { count: "exact", head: true }).eq("semester_id", semester?.id ?? NO_SEMESTER),
+    supabase.from("events").select("id, name, date, venue, require_time_out").gte("date", today).order("date").limit(3),
+    staff ? supabase.from("payments").select("id, amount, paid_at, type, description, member_id").order("paid_at", { ascending: false }).limit(5) : none,
+    staff ? supabase.from("expenses").select("id, amount, date, description").order("date", { ascending: false }).limit(5) : none,
+    staff ? supabase.from("reminders").select("id, platform, caption, due_date, event:events(name)").eq("status", "pending").lte("due_date", today).order("due_date").limit(3) : none,
+    supabase.from("announcements").select("id, title, body").eq("status", "published").order("created_at", { ascending: false }).limit(3),
+    staff ? supabase.from("payments").select("amount").gte("paid_at", weekAgo) : none,
+    staff ? supabase.from("obligation_balances").select("id, member_id, type, description, remaining").gt("remaining", 0).order("remaining", { ascending: false }).limit(4) : none,
+    staff ? supabase.from("members").select("id, full_name") : none,
+  ]);
 
-  const s = (sem ?? { income: 0, expenses: 0, income_by_category: {}, unpaid_by_type: {} }) as Summary;
-  const a = (all ?? { income: 0, expenses: 0, income_by_category: {}, unpaid_by_type: {} }) as Summary;
-  const myBalance = (mine ?? []).reduce((sum, o) => sum + toCents(o.remaining), 0);
+  const s = (sem ?? EMPTY) as Summary;
+  const a = (all ?? EMPTY) as Summary;
+  const name = new Map((people ?? []).map((p) => [p.id as string, p.full_name as string]));
+  const owe = (mine ?? []).reduce((t, o) => t + toCents(o.remaining), 0);
+  const unpaid = Object.values(a.unpaid_by_type).reduce((t, v) => t + toCents(v), 0);
+  const weekIn = (week ?? []).reduce((t, p) => t + toCents(p.amount), 0);
+
+  const header = (
+    <div>
+      <p className="text-sm text-muted-foreground">{greeting()}</p>
+      <h1 className="text-2xl leading-tight font-extrabold tracking-tight">{firstName(fullName)}</h1>
+      <p className="text-sm text-muted-foreground">{semester?.name ?? "No active semester"}</p>
+    </div>
+  );
+
+  const events = (
+    <Section title="Coming up">
+      <List empty="No upcoming events.">
+        {(upcoming ?? []).map((e) => (
+          <Row key={e.id} icon={<DateTile date={e.date} />} title={e.name} sub={[e.venue, e.require_time_out && "Time Out required"].filter(Boolean).join(" · ") || formatDate(e.date)} />
+        ))}
+      </List>
+    </Section>
+  );
+
+  const announcements = (
+    <Section title="Announcements" href="/announcements">
+      <List empty="No announcements yet.">
+        {(news ?? []).map((n) => (
+          <Row key={n.id} icon={<IconTile icon={Megaphone} />} title={n.title} sub={n.body} />
+        ))}
+      </List>
+    </Section>
+  );
+
+  // ── Student (member) home: what they owe comes first ──
+  if (!staff) {
+    return (
+      <div className="mx-auto grid max-w-3xl gap-5">
+        {header}
+        {memberId ? (
+          owe > 0 ? (
+            <Hero tone="owed" label="You owe" cents={owe} note="Pay the Treasurer at the council office" />
+          ) : (
+            <Hero tone="paid" label="Your balance" cents={0} note="All paid. Thank you!" />
+          )
+        ) : (
+          <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">
+            Your account isn&apos;t linked to the member roster yet, so your balance can&apos;t be shown. Ask an officer to add your email to your member entry.
+          </p>
+        )}
+        {!!mine?.length && (
+          <List>
+            {mine.map((o) => (
+              <Row
+                key={o.id}
+                icon={<IconTile icon={HandCoins} tone="owed" />}
+                title={TYPE_LABEL[o.type] ?? o.type}
+                sub={[o.description, o.due_date && `Due ${formatDate(o.due_date)}`].filter(Boolean).join(" · ")}
+                end={<Chip tone="owed">{formatPeso(toCents(o.remaining))}</Chip>}
+              />
+            ))}
+          </List>
+        )}
+        <div className="grid gap-5 md:grid-cols-2">
+          {announcements}
+          {events}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Officer / admin home ──
   const recent = [
-    ...(recentPay ?? []).map((p) => ({ id: p.id, date: p.paid_at, label: p.type === "contribution" ? `Contribution${p.description ? `: ${p.description}` : ""}` : "Payment received", cents: toCents(p.amount) })),
-    ...(recentExp ?? []).map((e) => ({ id: e.id, date: e.date, label: e.description, cents: -toCents(e.amount) })),
-  ]
-    .sort((x, y) => y.date.localeCompare(x.date))
-    .slice(0, 8);
+    ...(recentPay ?? []).map((p) => ({
+      id: p.id, date: p.paid_at as string, cents: toCents(p.amount),
+      title: p.type === "contribution" ? "Contribution" : "Payment received",
+      sub: [p.member_id ? name.get(p.member_id) : p.description, formatDate(p.paid_at)].filter(Boolean).join(" · "),
+    })),
+    ...(recentExp ?? []).map((e) => ({ id: e.id, date: e.date as string, cents: -toCents(e.amount), title: e.description as string, sub: `Expense · ${formatDate(e.date)}` })),
+  ].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 5);
 
   return (
-    <div className="grid max-w-5xl gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Welcome, {fullName.split(" ")[0]}</h1>
-        <p className="text-sm text-muted-foreground">{org.name} · {semester?.name ?? "No active semester"}</p>
+    <div className="mx-auto grid max-w-6xl gap-5">
+      {header}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-stretch">
+        <Hero label="Cash on hand" cents={toCents(a.income) - toCents(a.expenses)} note={<><ArrowDownLeft className="size-4" aria-hidden />{formatPeso(weekIn)} in the last 7 days</>} />
+        <div className="grid grid-cols-2 gap-3">
+          <Stat label="Income · this sem" cents={toCents(s.income)} />
+          <Stat label="Expenses · this sem" cents={toCents(s.expenses)} />
+          <Stat label="Unpaid" cents={unpaid} tone="owed" />
+          <Stat label="Events · this sem" value={String(eventCount ?? 0)} />
+        </div>
       </div>
 
-      {memberId && (
-        <section className={`rounded-lg border p-4 ${myBalance > 0 ? "border-destructive/40" : ""}`}>
-          <p className="text-sm text-muted-foreground">Your balance</p>
-          <p className="text-3xl font-semibold tabular-nums">{myBalance > 0 ? `You owe ${formatPeso(myBalance)}` : "All paid"}</p>
-          {(mine ?? []).length > 0 && (
-            <ul className="mt-2 text-sm text-muted-foreground">
-              {(mine ?? []).map((o) => (
-                <li key={o.id}>
-                  <span className="capitalize">{o.type}</span>
-                  {o.description && ` · ${o.description}`}: {formatPeso(toCents(o.remaining))}
-                </li>
-              ))}
-            </ul>
+      <QuickActions
+        items={[
+          { href: "/finance", label: "Record payment", icon: HandCoins },
+          { href: "/finance?charge=1", label: "Charge", icon: Plus },
+          { href: "/events", label: "New event", icon: CalendarDays },
+          { href: "/announcements", label: "Announce", icon: Megaphone },
+        ]}
+      />
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid content-start gap-5">
+          {!!dueReminders?.length && (
+            <Section title="Post today" href="/reminders" linkLabel="Reminders">
+              <List>
+                {dueReminders.map((r) => (
+                  <Row
+                    key={r.id}
+                    icon={<IconTile icon={Megaphone} />}
+                    title={(r.event as unknown as { name: string } | null)?.name ?? "Reminder"}
+                    sub={`${r.platform}${r.due_date < today ? " · overdue" : ""}`}
+                    end={<CopyButton text={r.caption} />}
+                  />
+                ))}
+              </List>
+            </Section>
           )}
-        </section>
-      )}
-
-      {staff && !!dueReminders?.length && (
-        <section className="grid gap-2">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-semibold">Post today ({dueReminders.length})</h2>
-            <Link href="/reminders" className="text-sm hover:underline">All reminders →</Link>
-          </div>
-          <ReminderList reminders={dueReminders as unknown as Reminder[]} today={today} />
-        </section>
-      )}
-
-      {!!news?.length && (
-        <section className="grid gap-2">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-semibold">Announcements</h2>
-            <Link href="/announcements" className="text-sm hover:underline">All →</Link>
-          </div>
-          <ul className="divide-y rounded-lg border text-sm">
-            {news.map((n) => (
-              <li key={n.id} className="px-4 py-2.5">
-                <p className="font-medium">{n.title}</p>
-                {n.body && <p className="line-clamp-2 text-muted-foreground">{n.body}</p>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Income" cents={toCents(s.income)} note="This semester" />
-        <Stat label="Expenses" cents={toCents(s.expenses)} note="This semester" />
-        <Stat label="Cash on hand" cents={toCents(a.income) - toCents(a.expenses)} note="All time" />
-        <Stat label="Unpaid fines" cents={toCents(a.unpaid_by_type.fine ?? 0)} note={`${formatPeso(Object.values(a.unpaid_by_type).reduce((t, v) => t + toCents(v), 0))} unpaid in total`} />
-      </section>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CategoryBars
-          title="Money in by category, this semester"
-          data={[
-            { label: "Semester dues", cents: toCents(s.income_by_category.due ?? 0) },
-            { label: "Fines", cents: toCents(s.income_by_category.fine ?? 0) },
-            { label: "Collectibles", cents: toCents(s.income_by_category.collectible ?? 0) },
-            { label: "Contributions", cents: toCents(s.income_by_category.contribution ?? 0) },
-          ]}
-        />
-        <section className="grid content-start gap-2 rounded-lg border p-4">
-          <h2 className="text-sm font-medium">Upcoming events · {eventCount ?? 0} this semester</h2>
-          <ul className="text-sm">
-            {(upcoming ?? []).map((e) => (
-              <li key={e.id} className="flex justify-between gap-2 py-1">
-                <span>{e.name}{e.venue && <span className="text-muted-foreground"> · {e.venue}</span>}</span>
-                <span className="shrink-0 text-muted-foreground">{formatDate(e.date)}</span>
-              </li>
-            ))}
-            {!upcoming?.length && <li className="text-muted-foreground">No upcoming events.</li>}
-          </ul>
-        </section>
+          <Section title="Recent" href="/finance">
+            <List empty="No transactions yet.">
+              {recent.map((t) => (
+                <Row
+                  key={t.id}
+                  icon={<IconTile icon={t.cents < 0 ? ArrowUpRight : ArrowDownLeft} tone={t.cents < 0 ? "owed" : "paid"} />}
+                  title={t.title}
+                  sub={t.sub}
+                  end={
+                    <span className={`font-bold whitespace-nowrap tabular-nums ${t.cents < 0 ? "" : "text-paid"}`}>
+                      {t.cents < 0 ? `−${formatPeso(-t.cents)}` : `+${formatPeso(t.cents)}`}
+                    </span>
+                  }
+                />
+              ))}
+            </List>
+          </Section>
+        </div>
+        <div className="grid content-start gap-5">
+          <Section title="Needs attention" href="/finance" linkLabel="Finance">
+            <List empty="Everyone is paid up. Nice work.">
+              {(owing ?? []).map((o) => (
+                <Row
+                  key={o.id}
+                  icon={<Initials name={name.get(o.member_id) ?? "?"} />}
+                  title={name.get(o.member_id) ?? "Member"}
+                  sub={[TYPE_LABEL[o.type], o.description].filter(Boolean).join(" · ")}
+                  end={<Chip tone="owed">{formatPeso(toCents(o.remaining))}</Chip>}
+                />
+              ))}
+            </List>
+          </Section>
+          {events}
+          {memberId && owe > 0 && (
+            <Section title="Your own balance">
+              <List>
+                <Row icon={<IconTile icon={ScrollText} tone="owed" />} title="You owe" end={<Chip tone="owed">{formatPeso(owe)}</Chip>} />
+              </List>
+            </Section>
+          )}
+        </div>
       </div>
-
-      {staff && (
-        <section className="grid gap-2">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-semibold">Recent transactions</h2>
-            <Link href="/finance" className="text-sm hover:underline">Finance →</Link>
-          </div>
-          <ul className="divide-y rounded-lg border text-sm">
-            {recent.map((t) => (
-              <li key={t.id} className="flex justify-between gap-3 px-3 py-2">
-                <span className="min-w-0 truncate">
-                  {t.label}
-                  <span className="block text-xs text-muted-foreground">{formatDate(t.date)}</span>
-                </span>
-                <span className={`shrink-0 tabular-nums ${t.cents < 0 ? "text-destructive" : ""}`}>
-                  {t.cents < 0 ? `−${formatPeso(-t.cents)}` : `+${formatPeso(t.cents)}`}
-                </span>
-              </li>
-            ))}
-            {recent.length === 0 && <li className="px-3 py-6 text-center text-muted-foreground">No transactions yet.</li>}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }

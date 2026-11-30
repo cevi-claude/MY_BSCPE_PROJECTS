@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { formatDate, formatPeso, toCents } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { ChargeForm } from "@/components/finance/charge-form";
-import { ObligationsTable, type BalanceRow } from "@/components/finance/obligations-table";
+import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards";
 import { MemberForm, type MemberFields } from "@/components/members/member-form";
 
 export const instant = false;
@@ -47,11 +47,11 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
       <section className="grid gap-2">
         <div className="flex items-baseline justify-between">
           <h2 className="font-semibold">Ledger</h2>
-          <p className={balance > 0 ? "font-semibold text-destructive" : "font-semibold"}>
+          <p className={balance > 0 ? "font-bold text-owed" : "font-bold text-paid"}>
             {balance > 0 ? `Owes ${formatPeso(balance)}` : "Fully paid"}
           </p>
         </div>
-        <ObligationsTable rows={rows} canPay canDelete={role === "admin"} />
+        <ChargeCards rows={rows} canPay canDelete={role === "admin"} />
         {!!contributions?.length && (
           <ul className="text-sm text-muted-foreground">
             {contributions.map((c) => (
