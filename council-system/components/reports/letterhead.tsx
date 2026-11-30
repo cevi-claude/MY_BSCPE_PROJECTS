@@ -4,7 +4,7 @@ const generated = () =>
   new Intl.DateTimeFormat("en-PH", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Manila" }).format(new Date());
 
 // Report header: school logo · school, address, org, title · department logo.
-export function Letterhead({ org, title, subtitle }: { org: Org; title: string; subtitle?: string }) {
+export function Letterhead({ org, title, subtitle, stamp = true }: { org: Org; title: string; subtitle?: string; stamp?: boolean }) {
   const logo = (path: string | null) =>
     path ? (
       // eslint-disable-next-line @next/next/no-img-element -- small public logo; must print reliably
@@ -21,7 +21,7 @@ export function Letterhead({ org, title, subtitle }: { org: Org; title: string; 
         <p className="text-lg font-extrabold">{org.name}</p>
         <p className="text-sm font-semibold">{title}</p>
         {subtitle && <p className="text-xs font-medium">{subtitle}</p>}
-        <p className="text-[10px] text-neutral-500">Generated {generated()}</p>
+        {stamp && <p className="text-[10px] text-neutral-500">Generated {generated()}</p>}
       </div>
       {logo(org.secondary_logo_path)}
     </header>

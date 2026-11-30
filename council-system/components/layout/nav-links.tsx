@@ -8,6 +8,7 @@ const links = [
   { href: "/dashboard", label: "Dashboard", staff: false },
   { href: "/announcements", label: "Announcements", staff: false },
   { href: "/reminders", label: "Reminders", staff: true },
+  { href: "/resolutions", label: "Resolutions", staff: false },
   { href: "/events", label: "Events", staff: true },
   { href: "/finance", label: "Finance", staff: true },
   { href: "/expenses", label: "Expenses", staff: true },

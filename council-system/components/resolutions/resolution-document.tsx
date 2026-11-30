@@ -1,0 +1,70 @@
+import type { Org } from "@/lib/auth";
+import { approvedLine, resolutionNo, resolvedPrefix, whereasPrefix, type Signatories } from "@/lib/resolutions";
+import { Letterhead } from "@/components/reports/letterhead";
+
+export type ResolutionDoc = {
+  number: number;
+  series_year: number;
+  title: string;
+  whereas: string[];
+  resolved: string[];
+  approved_date: string | null;
+  place: string | null;
+  signatories: Signatories;
+};
+
+function Signer({ name, role }: { name: string; role: string }) {
+  return (
+    <div className="break-inside-avoid text-center">
+      <p className="mt-8 border-b border-neutral-800 pb-0.5 text-sm font-bold uppercase">{name || " "}</p>
+      <p className="text-xs">{role}</p>
+    </div>
+  );
+}
+
+// The formal document: letterhead, number, title, clauses, approval line, signatures. Prints on A4.
+export function ResolutionDocument({ org, r }: { org: Org; r: ResolutionDoc }) {
+  return (
+    <article className="mx-auto max-w-3xl bg-white p-6 font-serif text-[13px] leading-relaxed text-neutral-900 shadow-sm print:p-0 print:shadow-none">
+      <Letterhead org={org} title={resolutionNo(r.number, r.series_year)} stamp={false} />
+      <h2 className="mb-5 text-center text-sm font-bold uppercase">{r.title}</h2>
+
+      <div className="grid gap-3 text-justify">
+        {r.whereas.map((c, i) => (
+          <p key={`w${i}`} className="indent-10">
+            <strong>{whereasPrefix()}</strong>
+            {c}
+          </p>
+        ))}
+        {r.resolved.map((c, i) => (
+          <p key={`r${i}`} className="indent-10">
+            <strong>{resolvedPrefix(i)}</strong>
+            {c}
+          </p>
+        ))}
+        <p className="indent-10">{approvedLine(r.approved_date, r.place)}</p>
+      </div>
+
+      {r.signatories.officers.length > 0 && (
+        <>
+          <p className="mt-8 text-xs font-semibold">Signed by:</p>
+          <div className="grid grid-cols-2 gap-x-10 gap-y-2 sm:grid-cols-3">
+            {r.signatories.officers.map((o, i) => (
+              <Signer key={i} name={o.name} role={o.position} />
+            ))}
+          </div>
+        </>
+      )}
+      <div className="mt-8 grid grid-cols-2 gap-10">
+        <div>
+          <p className="text-xs font-semibold">Noted by:</p>
+          <Signer name={r.signatories.adviser} role="Adviser" />
+        </div>
+        <div>
+          <p className="text-xs font-semibold">Approved by:</p>
+          <Signer name={r.signatories.dean} role="Dean" />
+        </div>
+      </div>
+    </article>
+  );
+}

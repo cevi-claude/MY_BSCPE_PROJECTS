@@ -199,5 +199,31 @@ do $$ begin
 end $$;
 reset role;
 
+-- ── phase 7 ──
+-- Numbers auto-increment per year; members see approved ones only.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
+insert into public.resolutions (org_id, series_year, title, status) values
+  (public.auth_org_id(), 2026, 'A Resolution one', 'approved'),
+  (public.auth_org_id(), 2026, 'A Resolution two', 'draft'),
+  (public.auth_org_id(), 2027, 'A Resolution three', 'draft');
+do $$ begin
+  if (select array_agg(number order by title) from public.resolutions) <> array[1, 1, 2] then
+    raise exception 'resolution numbering wrong: %', (select array_agg(number order by title) from public.resolutions);
+  end if;
+  begin
+    update public.resolutions set number = 9 where title = 'A Resolution one';
+    raise exception 'LEAK: resolution number changed';
+  exception when raise_exception then if sqlerrm like 'LEAK%' then raise; end if;
+  end;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d"}', true);
+do $$ begin
+  if (select count(*) from public.resolutions) <> 1 then raise exception 'LEAK: member sees draft resolutions'; end if;
+end $$;
+reset role;
+
 do $$ begin raise notice 'RLS OK'; end $$;
 rollback;
