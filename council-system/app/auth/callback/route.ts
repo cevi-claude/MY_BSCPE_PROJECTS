@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safePath } from "@/lib/safe-path";
 import { createClient } from "@/lib/supabase/server";
-
-// Only same-site paths: "/x" yes, "//evil.com" or "/\evil.com" or "https://..." no (open-redirect guard).
-const safePath = (p: string | null) => (p && /^\/(?![/\\])/.test(p) ? p : "/dashboard");
 
 // Default Supabase email links (signup confirmation, password recovery) land here with ?code=.
 // Supabase has already verified the email/recovery by now. The PKCE exchange only works in the browser
