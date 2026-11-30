@@ -2,14 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
+import { money, text } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 
 export type SetupState = { error: string } | null;
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
-const text = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
-// Money stays a string all the way to numeric(12,2). Never parse to float.
-const money = (v: string) => (/^\d{1,10}(\.\d{1,2})?$/.test(v) ? v : null);
 
 function logoFile(fd: FormData, k: string): File | null | "invalid" {
   const f = fd.get(k);

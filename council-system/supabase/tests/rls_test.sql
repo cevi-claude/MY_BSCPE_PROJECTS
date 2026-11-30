@@ -106,5 +106,34 @@ do $$ begin
   end if;
 end $$;
 
+-- ── phase 3 ──
+-- Admin A takes ₱20 on member 0002's ₱25 fine; a further ₱10 would overpay and must fail.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
+insert into public.payments (org_id, obligation_id, amount, type)
+  select o.org_id, o.id, 20, 'payment' from public.obligations o join public.members m on m.id = o.member_id
+  where m.id_number = '0002';
+do $$ begin
+  begin
+    insert into public.payments (org_id, obligation_id, amount, type)
+      select o.org_id, o.id, 10, 'payment' from public.obligations o join public.members m on m.id = o.member_id
+      where m.id_number = '0002';
+    raise exception 'LEAK: overpayment accepted';
+  exception when raise_exception then
+    if sqlerrm like 'LEAK%' then raise; end if;
+  end;
+end $$;
+reset role;
+
+-- Member D (linked to 0002) sees only their own balance, and org totals via finance_summary.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d"}', true);
+do $$ begin
+  if (select count(*) from public.obligation_balances) <> 1 then raise exception 'LEAK: member sees others'' balances'; end if;
+  if (select remaining from public.obligation_balances) <> 5 then raise exception 'balance wrong: expected 5'; end if;
+  if (public.finance_summary() ->> 'income')::numeric <> 20 then raise exception 'finance_summary income wrong'; end if;
+end $$;
+reset role;
+
 do $$ begin raise notice 'RLS OK'; end $$;
 rollback;

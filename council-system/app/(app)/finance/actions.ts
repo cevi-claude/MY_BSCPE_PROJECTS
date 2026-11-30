@@ -1,0 +1,104 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { requireRole } from "@/lib/auth";
+import { dbError, optional, positiveMoney, text, type ActionState } from "@/lib/form";
+import { createClient } from "@/lib/supabase/server";
+
+const TYPES = ["fine", "due", "collectible"];
+
+async function activeSemesterId(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { data } = await supabase.from("semesters").select("id").eq("is_active", true).maybeSingle();
+  return data?.id as string | undefined;
+}
+
+// Charge one member, a section, or every active member. target = member id | "all" | "section:<name>".
+export async function chargeMembers(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { org } = await requireRole("admin", "officer");
+  const type = text(fd, "type");
+  const amount = positiveMoney(text(fd, "amount"));
+  const target = text(fd, "target");
+  if (!TYPES.includes(type)) return { error: "Pick a type." };
+  if (!amount) return { error: "Enter an amount greater than zero, like 150 or 150.00." };
+  if (!target) return { error: "Pick who to charge." };
+
+  const supabase = await createClient();
+  const semesterId = await activeSemesterId(supabase);
+  if (!semesterId) return { error: "Set an active semester first." };
+
+  let query = supabase.from("members").select("id").eq("active", true);
+  if (target.startsWith("section:")) query = query.eq("section", target.slice(8));
+  else if (target !== "all") query = query.eq("id", target);
+  const { data: members, error: mErr } = await query;
+  if (mErr) return { error: dbError(mErr) };
+  if (!members?.length) return { error: "No active members match." };
+
+  const rows = members.map((m) => ({
+    org_id: org.id,
+    member_id: m.id,
+    semester_id: semesterId,
+    type,
+    amount,
+    description: optional(fd, "description"),
+    due_date: optional(fd, "due_date"),
+  }));
+  const { error } = await supabase.from("obligations").insert(rows);
+  if (error) return { error: dbError(error) };
+  refresh();
+  return { ok: `Charged ${rows.length} member${rows.length === 1 ? "" : "s"}.` };
+}
+
+// The DB trigger fills member/semester from the obligation and rejects overpayment.
+export async function recordPayment(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { org } = await requireRole("admin", "officer");
+  const amount = positiveMoney(text(fd, "amount"));
+  if (!amount) return { error: "Enter an amount greater than zero." };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("payments")
+    .insert({ org_id: org.id, obligation_id: text(fd, "obligation_id"), amount, type: "payment" });
+  if (error) return { error: dbError(error) };
+  refresh();
+  return { ok: "Paid." };
+}
+
+export async function recordContribution(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { org } = await requireRole("admin", "officer");
+  const amount = positiveMoney(text(fd, "amount"));
+  const description = text(fd, "description");
+  if (!amount) return { error: "Enter an amount greater than zero." };
+  if (!description) return { error: "Say what the contribution is for or who gave it." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("payments").insert({
+    org_id: org.id,
+    member_id: optional(fd, "member_id"),
+    semester_id: await activeSemesterId(supabase),
+    amount,
+    description,
+    type: "contribution",
+  });
+  if (error) return { error: dbError(error) };
+  refresh();
+  return { ok: "Contribution recorded." };
+}
+
+export async function deletePayment(id: string): Promise<ActionState> {
+  await requireRole("admin");
+  const supabase = await createClient();
+  const { error } = await supabase.from("payments").delete().eq("id", id);
+  if (error) return { error: dbError(error) };
+  refresh();
+  return null;
+}
+
+export async function deleteObligation(id: string): Promise<ActionState> {
+  await requireRole("admin");
+  const supabase = await createClient();
+  const { error } = await supabase.from("obligations").delete().eq("id", id);
+  // 23503: payments reference it (FK restrict).
+  if (error) return { error: error.code === "23503" ? "It has payments. Delete those first." : dbError(error) };
+  refresh();
+  return null;
+}
