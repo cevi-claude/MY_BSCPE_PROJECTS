@@ -14,11 +14,11 @@ Student council management: finances, events and attendance, fines, resolutions,
 
 The app never uses the Supabase service role key. Every query runs as the signed-in user, so Row Level Security always applies. Don't add that key to `.env.local` or Vercel.
 
-## Deploy (Vercel + Supabase, Singapore)
+## Deploy (Vercel + Supabase)
 
 1. **Vercel:** Add New → Project → import the GitHub repo. Set **Root Directory** to `council-system`. Framework preset: Next.js.
 2. **Environment variables** (Production and Preview): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Nothing else.
-3. Deploy. `vercel.json` pins functions to `sin1` (Singapore), next to the database.
+3. Deploy. `vercel.json` pins functions to `hnd1` (Tokyo), the same region as the Supabase project (`ap-northeast-1`). If the database moves, change this to match.
 4. **Supabase → Authentication → URL Configuration:**
    - Site URL: your Vercel URL, e.g. `https://council-system.vercel.app`
    - Redirect URLs: add `https://council-system.vercel.app/**` and keep `http://localhost:3000/**` for development.
