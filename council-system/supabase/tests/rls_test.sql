@@ -1,5 +1,7 @@
 -- RLS smoke test. Paste into the Supabase SQL editor and run. Everything rolls back.
 -- Success = "RLS OK" notice. Any failure raises an exception naming the leak.
+-- Safe on a database with real data: every lookup made as the owner (outside "set local role")
+-- is scoped to the test org via test.org_a.
 begin;
 
 insert into auth.users (id, email) values
@@ -10,7 +12,7 @@ insert into auth.users (id, email) values
 -- Admin A creates org A with a semester, a member, and a fine.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
-select public.create_org('Org A', 'A', 'Test School', null, null, '{President}', 50, 25);
+select set_config('test.org_a', public.create_org('Org A', 'A', 'Test School', null, null, '{President}', 50, 25)::text, true);
 insert into public.semesters (org_id, name, is_active) values (public.auth_org_id(), '1st Sem', true);
 insert into public.members (org_id, id_number, full_name)
   values (public.auth_org_id(), '0001', 'Test Member One'), (public.auth_org_id(), '0002', 'Test Member Two');
@@ -19,13 +21,13 @@ insert into public.obligations (org_id, member_id, semester_id, type, amount)
 reset role;
 
 -- Link user C to member 0001 of org A as a plain member.
-update public.profiles set org_id = (select id from public.organizations where short_name = 'A'),
-  member_id = (select id from public.members where id_number = '0001')
+update public.profiles set org_id = current_setting('test.org_a')::uuid,
+  member_id = (select id from public.members where id_number = '0001' and org_id = current_setting('test.org_a')::uuid)
   where id = '00000000-0000-0000-0000-00000000000c';
-select set_config('test.org_a', (select id::text from public.organizations where short_name = 'A'), true);
 
 do $$ begin
-  if (select count(*) from public.audit_log where table_name = 'obligations') <> 2 then
+  if (select count(*) from public.audit_log
+      where table_name = 'obligations' and org_id = current_setting('test.org_a')::uuid) <> 2 then
     raise exception 'audit trigger did not log obligations';
   end if;
 end $$;
@@ -96,7 +98,8 @@ end $$;
 reset role;
 
 -- A confirmed sign-up whose email is on the roster joins that org as that member.
-update public.members set email = 'linkme@test.local' where id_number = '0002';
+update public.members set email = 'linkme@test.local'
+  where id_number = '0002' and org_id = current_setting('test.org_a')::uuid;
 insert into auth.users (id, email, email_confirmed_at)
   values ('00000000-0000-0000-0000-00000000000d', 'linkme@test.local', now());
 do $$ begin
