@@ -15,10 +15,12 @@ export default function Home() {
 
 async function SupabaseStatus() {
   const supabase = await createClient();
-  const { error } = await supabase.from("organizations").select("id", { head: true, count: "exact" });
+  const { error } = await supabase.from("organizations").select("id").limit(1);
+  // 42501 = reached the DB but RLS/grants blocked a signed-out visitor. That's connected.
+  const ok = !error || error.code === "42501";
   return (
     <p className="text-sm text-neutral-500">
-      Supabase: {error ? `not connected (${error.message})` : "connected"}
+      Supabase: {ok ? "connected" : `not connected (${error.message})`}
     </p>
   );
 }
