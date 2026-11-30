@@ -6,7 +6,7 @@ export function Sidebar({ org, fullName, role }: { org: Org; fullName: string; r
   const logos = [org.primary_logo_path, org.secondary_logo_path].map(logoUrl).filter(Boolean) as string[];
 
   return (
-    <aside className="flex flex-col gap-6 bg-primary p-4 text-primary-foreground md:w-60 md:shrink-0">
+    <aside className="flex flex-col gap-6 bg-primary p-4 text-primary-foreground md:w-60 md:shrink-0 print:hidden">
       <div className="flex items-center gap-2">
         {logos.map((src) => (
           // eslint-disable-next-line @next/next/no-img-element -- small public logos, no optimizer config needed

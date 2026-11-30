@@ -128,3 +128,22 @@
     @apply font-sans;
   }
 }
+
+/* Reports print on A4 with the brand colors (header bars, table heads) kept. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  tr,
+  img {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+}

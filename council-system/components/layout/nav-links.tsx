@@ -12,6 +12,7 @@ const links = [
   { href: "/members", label: "Members", staff: true },
   { href: "/officers", label: "Officers", staff: true },
   { href: "/semesters", label: "Semesters", staff: true },
+  { href: "/reports", label: "Reports", staff: true },
 ];
 
 export function NavLinks({ staff }: { staff: boolean }) {

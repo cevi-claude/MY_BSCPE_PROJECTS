@@ -65,7 +65,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   return (
     <div className="grid max-w-4xl gap-6">
       <div>
-        <Link href="/events" className="text-sm text-muted-foreground hover:underline">← Events</Link>
+        <div className="flex justify-between text-sm">
+          <Link href="/events" className="text-muted-foreground hover:underline">← Events</Link>
+          <Link href={`/reports/attendance/${event.id}`} className="hover:underline">Attendance report →</Link>
+        </div>
         <h1 className="text-2xl font-semibold">{event.name}</h1>
         <p className="text-sm text-muted-foreground">
           {formatDate(event.date)}
