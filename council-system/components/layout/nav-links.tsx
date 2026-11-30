@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 // Add a link here as each module ships.
 const links = [
   { href: "/dashboard", label: "Dashboard", staff: false },
+  { href: "/announcements", label: "Announcements", staff: false },
+  { href: "/reminders", label: "Reminders", staff: true },
   { href: "/events", label: "Events", staff: true },
   { href: "/finance", label: "Finance", staff: true },
   { href: "/expenses", label: "Expenses", staff: true },

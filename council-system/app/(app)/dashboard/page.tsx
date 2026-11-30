@@ -4,6 +4,7 @@ import { formatDate, formatPeso, toCents } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import { CategoryBars } from "@/components/dashboard/category-bars";
+import { ReminderList, type Reminder } from "@/components/reminders/reminder-list";
 
 export const instant = false;
 
@@ -30,8 +31,17 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const today = todayManila();
 
-  const [{ data: sem }, { data: all }, { data: mine }, { count: eventCount }, { data: upcoming }, { data: recentPay }, { data: recentExp }] =
-    await Promise.all([
+  const [
+    { data: sem },
+    { data: all },
+    { data: mine },
+    { count: eventCount },
+    { data: upcoming },
+    { data: recentPay },
+    { data: recentExp },
+    { data: dueReminders },
+    { data: news },
+  ] = await Promise.all([
       supabase.rpc("finance_summary", { p_semester: semester?.id ?? null }),
       supabase.rpc("finance_summary"),
       memberId
@@ -45,6 +55,16 @@ export default async function DashboardPage() {
       staff
         ? supabase.from("expenses").select("id, amount, date, description").order("date", { ascending: false }).limit(6)
         : Promise.resolve({ data: null }),
+      // Due today or overdue: what the PRO should post now.
+      staff
+        ? supabase
+            .from("reminders")
+            .select("id, platform, caption, due_date, status, posted_at, event:events(name)")
+            .eq("status", "pending")
+            .lte("due_date", today)
+            .order("due_date")
+        : Promise.resolve({ data: null }),
+      supabase.from("announcements").select("id, title, body, created_at").eq("status", "published").order("created_at", { ascending: false }).limit(3),
     ]);
 
   const s = (sem ?? { income: 0, expenses: 0, income_by_category: {}, unpaid_by_type: {} }) as Summary;
@@ -78,6 +98,33 @@ export default async function DashboardPage() {
               ))}
             </ul>
           )}
+        </section>
+      )}
+
+      {staff && !!dueReminders?.length && (
+        <section className="grid gap-2">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-semibold">Post today ({dueReminders.length})</h2>
+            <Link href="/reminders" className="text-sm hover:underline">All reminders →</Link>
+          </div>
+          <ReminderList reminders={dueReminders as unknown as Reminder[]} today={today} />
+        </section>
+      )}
+
+      {!!news?.length && (
+        <section className="grid gap-2">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-semibold">Announcements</h2>
+            <Link href="/announcements" className="text-sm hover:underline">All →</Link>
+          </div>
+          <ul className="divide-y rounded-lg border text-sm">
+            {news.map((n) => (
+              <li key={n.id} className="px-4 py-2.5">
+                <p className="font-medium">{n.title}</p>
+                {n.body && <p className="line-clamp-2 text-muted-foreground">{n.body}</p>}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

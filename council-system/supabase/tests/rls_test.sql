@@ -182,5 +182,22 @@ do $$ begin
 end $$;
 reset role;
 
+-- ── phase 6 ──
+-- Admin A writes a draft, a published announcement, and a reminder; member D sees only the published one.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
+insert into public.announcements (org_id, title, status) values
+  (public.auth_org_id(), 'Draft notice', 'draft'),
+  (public.auth_org_id(), 'Published notice', 'published');
+insert into public.reminders (org_id, platform, caption, due_date) values (public.auth_org_id(), 'FB Page', 'x', current_date);
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d"}', true);
+do $$ begin
+  if (select count(*) from public.announcements) <> 1 then raise exception 'LEAK: member sees draft announcements'; end if;
+  if exists (select 1 from public.reminders) then raise exception 'LEAK: member sees reminders'; end if;
+end $$;
+reset role;
+
 do $$ begin raise notice 'RLS OK'; end $$;
 rollback;
