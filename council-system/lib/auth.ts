@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 export type Org = {
@@ -20,6 +21,9 @@ export type Role = "admin" | "officer" | "member";
 
 // Verified with Supabase (getUser hits the auth server), deduped per request.
 export const getUser = cache(async () => {
+  // Supabase reads Date.now() to check token expiry; that must only happen at request time,
+  // never during Next's prerender/prefetch pass.
+  await connection();
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   return data.user;
