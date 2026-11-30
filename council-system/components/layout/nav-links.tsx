@@ -2,34 +2,40 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { Role } from "@/lib/auth";
 
-// Add a link here as each module ships.
-const links = [
-  { href: "/dashboard", label: "Dashboard", staff: false },
-  { href: "/announcements", label: "Announcements", staff: false },
-  { href: "/reminders", label: "Reminders", staff: true },
-  { href: "/resolutions", label: "Resolutions", staff: false },
-  { href: "/events", label: "Events", staff: true },
-  { href: "/finance", label: "Finance", staff: true },
-  { href: "/expenses", label: "Expenses", staff: true },
-  { href: "/members", label: "Members", staff: true },
-  { href: "/officers", label: "Officers", staff: true },
-  { href: "/semesters", label: "Semesters", staff: true },
-  { href: "/reports", label: "Reports", staff: true },
+// Who sees each link. RLS and page guards enforce the same thing; this only hides dead ends.
+const links: { href: string; label: string; min: "member" | "staff" | "admin" }[] = [
+  { href: "/dashboard", label: "Dashboard", min: "member" },
+  { href: "/events", label: "Events", min: "staff" },
+  { href: "/finance", label: "Finance", min: "staff" },
+  { href: "/expenses", label: "Expenses", min: "staff" },
+  { href: "/members", label: "Members", min: "staff" },
+  { href: "/officers", label: "Officers", min: "staff" },
+  { href: "/semesters", label: "Semesters", min: "staff" },
+  { href: "/announcements", label: "Announcements", min: "member" },
+  { href: "/reminders", label: "Reminders", min: "staff" },
+  { href: "/resolutions", label: "Resolutions", min: "member" },
+  { href: "/reports", label: "Reports", min: "staff" },
+  { href: "/audit", label: "Audit log", min: "staff" },
+  { href: "/settings", label: "Settings", min: "admin" },
 ];
 
-export function NavLinks({ staff }: { staff: boolean }) {
+const allowed = (min: string, role: Role) => min === "member" || (min === "staff" ? role !== "member" : role === "admin");
+
+// One scrollable row on phones, a column on desktop.
+export function NavLinks({ role }: { role: Role }) {
   const pathname = usePathname();
   return (
-    <nav className="flex flex-wrap gap-1 md:flex-col">
+    <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:flex-col md:overflow-visible md:px-0">
       {links
-        .filter((l) => staff || !l.staff)
+        .filter((l) => allowed(l.min, role))
         .map(({ href, label }) => (
           <Link
             key={href}
             href={href}
             aria-current={pathname.startsWith(href) ? "page" : undefined}
-            className="rounded-md px-3 py-1.5 text-sm hover:bg-white/10 aria-[current=page]:bg-white/20"
+            className="shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-white/10 aria-[current=page]:bg-white/20"
           >
             {label}
           </Link>
