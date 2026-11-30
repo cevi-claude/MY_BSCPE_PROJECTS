@@ -135,5 +135,52 @@ do $$ begin
 end $$;
 reset role;
 
+-- ── phase 4 ──
+-- Event requires Time Out. 0001 (officer) no scan, 0002 Time In only, 0003 full scan.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
+insert into public.events (org_id, semester_id, name, date, officer_fine, member_fine, require_time_out)
+  select public.auth_org_id(), id, 'Test Assembly', current_date, 50, 25, true from public.semesters where is_active;
+insert into public.attendance (org_id, event_id, member_id, time_in, time_out, source)
+  select e.org_id, e.id, m.id, now(), case when m.id_number = '0003' then now() end, 'manual'
+  from public.events e, public.members m where e.name = 'Test Assembly' and m.id_number in ('0002', '0003');
+do $$
+declare v_event uuid := (select id from public.events where name = 'Test Assembly');
+begin
+  if public.generate_event_fines(v_event) <> 2 then raise exception 'expected 2 fines (0001 absent, 0002 no Time Out)'; end if;
+  if (select o.amount from public.obligations o join public.members m on m.id = o.member_id
+      where o.event_id = v_event and m.id_number = '0001') <> 50 then raise exception 'officer not fined at officer rate'; end if;
+  begin
+    perform public.generate_event_fines(v_event);
+    raise exception 'LEAK: fines generated twice';
+  exception when raise_exception then if sqlerrm like 'LEAK%' then raise; end if;
+  end;
+  begin
+    insert into public.attendance (org_id, event_id, member_id, time_in, source)
+      select org_id, v_event, id, now(), 'manual' from public.members where id_number = '0001';
+    raise exception 'LEAK: attendance changed on a locked event';
+  exception when raise_exception then if sqlerrm like 'LEAK%' then raise; end if;
+  end;
+end $$;
+reset role;
+
+-- Officer C can't undo; admin A can.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c"}', true);
+do $$ begin
+  perform public.undo_event_fines((select id from public.events where name = 'Test Assembly'));
+  raise exception 'LEAK: officer undid fines';
+exception when raise_exception then if sqlerrm like 'LEAK%' then raise; end if;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
+do $$ begin
+  if public.undo_event_fines((select id from public.events where name = 'Test Assembly')) <> 2 then
+    raise exception 'undo did not delete the 2 unpaid fines';
+  end if;
+end $$;
+reset role;
+
 do $$ begin raise notice 'RLS OK'; end $$;
 rollback;

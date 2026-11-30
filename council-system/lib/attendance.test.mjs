@@ -1,0 +1,53 @@
+// Run: npm test
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { detectColumns, isPresent, matchScans, parseScanTime } from "./attendance.ts";
+
+test("parses export time formats as Asia/Manila", () => {
+  assert.equal(parseScanTime("2026-12-05 07:52", "2026-12-05"), "2026-12-04T23:52:00.000Z");
+  assert.equal(parseScanTime("12/5/2026 7:52 PM", "2026-12-05"), "2026-12-05T11:52:00.000Z");
+  assert.equal(parseScanTime("12:03 AM", "2026-12-05"), "2026-12-04T16:03:00.000Z");
+  assert.equal(parseScanTime("2026-12-05T07:52:00Z", "2026-12-05"), "2026-12-05T07:52:00.000Z");
+  assert.equal(parseScanTime("", "2026-12-05"), null);
+  assert.equal(parseScanTime("half past seven", "2026-12-05"), "invalid");
+  assert.equal(parseScanTime("25:00", "2026-12-05"), "invalid");
+});
+
+test("matches by ID, then unique name; merges duplicate scans; keeps unmatched", () => {
+  const headers = ["Name", "ID Number", "Time In", "Time Out"];
+  const cols = detectColumns(headers);
+  assert.deepEqual(cols, { name: "Name", id: "ID Number", timeIn: "Time In", timeOut: "Time Out" });
+
+  const roster = [
+    { id: "m1", id_number: "2023-0001", full_name: "Juan Dela Cruz" },
+    { id: "m2", id_number: "2023-0002", full_name: "Maria Santos" },
+    { id: "m3", id_number: "2023-0003", full_name: "Pedro Reyes" },
+  ];
+  const row = (Name, id, tin, tout) => ({ Name, "ID Number": id, "Time In": tin, "Time Out": tout });
+  const { matched, unmatched, invalid } = matchScans(
+    [
+      row("Juan Dela Cruz", "2023-0001", "2026-12-05 07:52", "2026-12-05 12:03"),
+      row("Juan Dela Cruz", "2023-0001", "2026-12-05 07:50", ""), // duplicate: earlier in
+      row("  maria   SANTOS ", "WRONG-ID", "2026-12-05 07:58", "2026-12-05 12:01"), // name fallback
+      row("Unknown Visitor", "2024-9999", "2026-12-05 08:30", "2026-12-05 09:00"),
+      row("Pedro Reyes", "2023-0003", "soon", ""),
+    ],
+    cols,
+    roster,
+    "2026-12-05",
+  );
+
+  const juan = matched.get("m1");
+  assert.equal(juan.scans, 2);
+  assert.equal(juan.time_in, "2026-12-04T23:50:00.000Z");
+  assert.equal(juan.time_out, "2026-12-05T04:03:00.000Z");
+  assert.equal(matched.get("m2").matched_by, "name");
+  assert.deepEqual(unmatched.map((u) => u.line), [5]);
+  assert.deepEqual(invalid.map((u) => u.line), [6]);
+});
+
+test("present needs Time In, and Time Out when required", () => {
+  assert.equal(isPresent({ time_in: "x", time_out: null }, false), true);
+  assert.equal(isPresent({ time_in: "x", time_out: null }, true), false);
+  assert.equal(isPresent(undefined, false), false);
+});
