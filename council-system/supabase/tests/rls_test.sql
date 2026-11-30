@@ -65,5 +65,46 @@ do $$ begin
 end $$;
 reset role;
 
+-- ── phase 2 ──
+-- Admin A appoints member C (0001) as officer for the active semester.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
+insert into public.officer_terms (org_id, member_id, semester_id, position)
+  select public.auth_org_id(), m.id, s.id, 'President'
+  from public.members m, public.semesters s where m.id_number = '0001' and s.is_active;
+reset role;
+
+-- C is now an officer: can edit the roster, can't appoint officers or call link_member.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c"}', true);
+do $$ begin
+  if public.auth_role() <> 'officer' then raise exception 'officer role not derived from active term'; end if;
+  insert into public.members (org_id, id_number, full_name) values (public.auth_org_id(), '0003', 'Test Member Three');
+  begin
+    insert into public.officer_terms (org_id, member_id, semester_id, position)
+      select public.auth_org_id(), m.id, s.id, 'Auditor' from public.members m, public.semesters s
+      where m.id_number = '0002' and s.is_active;
+    raise exception 'LEAK: officer appointed an officer';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.link_member(auth.uid(), 'x@test.local');
+    raise exception 'LEAK: link_member callable by users';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- A confirmed sign-up whose email is on the roster joins that org as that member.
+update public.members set email = 'linkme@test.local' where id_number = '0002';
+insert into auth.users (id, email, email_confirmed_at)
+  values ('00000000-0000-0000-0000-00000000000d', 'linkme@test.local', now());
+do $$ begin
+  if (select m.id_number from public.profiles p join public.members m on m.id = p.member_id
+      where p.id = '00000000-0000-0000-0000-00000000000d') is distinct from '0002' then
+    raise exception 'roster email did not link the new user';
+  end if;
+end $$;
+
 do $$ begin raise notice 'RLS OK'; end $$;
 rollback;

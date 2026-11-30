@@ -31,20 +31,30 @@ export const requireOrg = cache(async () => {
   if (!user) redirect("/login");
 
   const supabase = await createClient();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, role, member_id, org:organizations(*)")
-    .eq("id", user.id)
-    .single();
+  const [{ data: profile }, { data: role }] = await Promise.all([
+    supabase.from("profiles").select("full_name, member_id, org:organizations(*)").eq("id", user.id).single(),
+    // Derived in the DB: officer = holds a term in the active semester.
+    supabase.rpc("auth_role"),
+  ]);
   if (!profile?.org) redirect("/setup");
 
   return {
     user,
     fullName: (profile.full_name as string | null) ?? user.email ?? "",
-    role: profile.role as Role,
+    role: role as Role,
+    memberId: profile.member_id as string | null,
     org: profile.org as unknown as Org,
   };
 });
+
+// Page/action guard. RLS enforces the same rules; this just gives a clean redirect.
+export async function requireRole(...roles: Role[]) {
+  const ctx = await requireOrg();
+  if (!roles.includes(ctx.role)) redirect("/dashboard");
+  return ctx;
+}
+
+export const isStaff = (role: Role) => role === "admin" || role === "officer";
 
 export function logoUrl(path: string | null) {
   return path ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/logos/${path}` : null;

@@ -1,5 +1,5 @@
 import { signOut } from "@/app/(auth)/actions";
-import { logoUrl, type Org, type Role } from "@/lib/auth";
+import { isStaff, logoUrl, type Org, type Role } from "@/lib/auth";
 import { NavLinks } from "./nav-links";
 
 export function Sidebar({ org, fullName, role }: { org: Org; fullName: string; role: Role }) {
@@ -18,7 +18,7 @@ export function Sidebar({ org, fullName, role }: { org: Org; fullName: string; r
         </div>
       </div>
 
-      <NavLinks />
+      <NavLinks staff={isStaff(role)} />
 
       <div className="mt-auto border-t border-white/20 pt-4 text-sm">
         <p className="truncate">{fullName}</p>

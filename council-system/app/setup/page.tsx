@@ -16,7 +16,11 @@ export default async function SetupPage() {
   return (
     <main className="mx-auto w-full max-w-2xl p-4 sm:p-8">
       <h1 className="text-2xl font-semibold">Set up your council</h1>
-      <p className="mb-6 text-sm text-muted-foreground">You&apos;ll be the admin of this organization.</p>
+      <p className="text-sm text-muted-foreground">You&apos;ll be the admin of this organization.</p>
+      <p className="mb-6 mt-2 rounded-lg bg-muted p-3 text-sm">
+        <strong>Joining an existing council?</strong> Don&apos;t fill this in. Ask an officer to add your email to the
+        member roster, then reload this page. You&apos;ll be connected automatically.
+      </p>
       <SetupForm />
     </main>
   );

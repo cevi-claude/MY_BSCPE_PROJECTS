@@ -68,5 +68,5 @@ export async function createOrg(_: SetupState, fd: FormData): Promise<SetupState
   }
   if (Object.keys(paths).length) await supabase.from("organizations").update(paths).eq("id", orgId);
 
-  redirect("/dashboard");
+  redirect("/members/import"); // wizard step 8: roster (skippable)
 }
