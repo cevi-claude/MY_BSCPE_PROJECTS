@@ -18,7 +18,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  await supabase.auth.getUser();
+  // Verifies the JWT locally (ES256 public key, cached), refreshing the session only when it's expired.
+  await supabase.auth.getClaims();
   return response;
 }
 

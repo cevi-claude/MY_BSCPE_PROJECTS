@@ -25,10 +25,9 @@ function Stat({ label, cents, note }: { label: string; cents: number; note?: str
 }
 
 export default async function DashboardPage() {
-  const { org, fullName, role, memberId } = await requireOrg();
+  const { org, fullName, role, memberId, semester } = await requireOrg();
   const staff = isStaff(role);
   const supabase = await createClient();
-  const { data: semester } = await supabase.from("semesters").select("id, name").eq("is_active", true).maybeSingle();
   const today = todayManila();
 
   const [{ data: sem }, { data: all }, { data: mine }, { count: eventCount }, { data: upcoming }, { data: recentPay }, { data: recentExp }] =

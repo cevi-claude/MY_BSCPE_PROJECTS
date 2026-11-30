@@ -19,26 +19,29 @@ export type Org = {
 
 export type Role = "admin" | "officer" | "member";
 
-// Verified with Supabase (getUser hits the auth server), deduped per request.
+// Signed-in user from the JWT, verified locally against the project's ES256 public key (cached),
+// so no auth-server round trip per request. Deduped per request.
 export const getUser = cache(async () => {
   // Supabase reads Date.now() to check token expiry; that must only happen at request time,
   // never during Next's prerender/prefetch pass.
   await connection();
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  return data.user;
+  const { data } = await supabase.auth.getClaims();
+  return data?.claims ? { id: data.claims.sub, email: data.claims.email as string | undefined } : null;
 });
 
 // For pages inside the app: signed in and belongs to an org, or redirected.
+// One parallel round trip loads everything the layout and pages share.
 export const requireOrg = cache(async () => {
   const user = await getUser();
   if (!user) redirect("/login");
 
   const supabase = await createClient();
-  const [{ data: profile }, { data: role }] = await Promise.all([
+  const [{ data: profile }, { data: role }, { data: semester }] = await Promise.all([
     supabase.from("profiles").select("full_name, member_id, org:organizations(*)").eq("id", user.id).single(),
     // Derived in the DB: officer = holds a term in the active semester.
     supabase.rpc("auth_role"),
+    supabase.from("semesters").select("id, name").eq("is_active", true).maybeSingle(),
   ]);
   if (!profile?.org) redirect("/setup");
 
@@ -48,6 +51,7 @@ export const requireOrg = cache(async () => {
     role: role as Role,
     memberId: profile.member_id as string | null,
     org: profile.org as unknown as Org,
+    semester: semester as { id: string; name: string } | null,
   };
 });
 

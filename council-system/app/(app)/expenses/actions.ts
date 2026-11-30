@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
 
 export async function addExpense(_: ActionState, fd: FormData): Promise<ActionState> {
-  const { org } = await requireRole("admin", "officer");
+  const { org, semester } = await requireRole("admin", "officer");
   const amount = positiveMoney(text(fd, "amount"));
   const description = text(fd, "description");
   const date = text(fd, "date") || todayManila();
@@ -21,9 +21,8 @@ export async function addExpense(_: ActionState, fd: FormData): Promise<ActionSt
     return { error: "Receipt must be an image or PDF up to 4MB." };
   }
 
-  const supabase = await createClient();
-  const { data: semester } = await supabase.from("semesters").select("id").eq("is_active", true).maybeSingle();
   if (!semester) return { error: "Set an active semester first." };
+  const supabase = await createClient();
 
   let receiptPath: string | null = null;
   if (file) {

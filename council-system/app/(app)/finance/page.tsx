@@ -23,8 +23,9 @@ type Payment = {
 export default async function FinancePage() {
   const { role } = await requireRole("admin", "officer");
   const supabase = await createClient();
-  const [{ data: members }, { data: outstanding }, { data: payments }] = await Promise.all([
-    supabase.from("members").select("id, full_name, id_number, section").eq("active", true).order("full_name"),
+  // All members (inactive too: their unpaid rows still need names); forms get only active ones.
+  const [{ data: everyone }, { data: outstanding }, { data: payments }] = await Promise.all([
+    supabase.from("members").select("id, full_name, id_number, section, active").order("full_name"),
     supabase.from("obligation_balances").select("*").gt("remaining", 0).order("created_at"),
     supabase
       .from("payments")
@@ -32,9 +33,8 @@ export default async function FinancePage() {
       .order("paid_at", { ascending: false })
       .limit(25),
   ]);
-  // Outstanding rows can belong to inactive members too, so name lookup covers everyone listed.
-  const { data: allNames } = await supabase.from("members").select("id, full_name");
-  const names = new Map((allNames ?? []).map((m) => [m.id as string, m.full_name as string]));
+  const members = (everyone ?? []).filter((m) => m.active);
+  const names = new Map((everyone ?? []).map((m) => [m.id as string, m.full_name as string]));
   const rows = (outstanding ?? []) as BalanceRow[];
   const totalOutstanding = rows.reduce((s, r) => s + toCents(r.remaining), 0);
   const isAdmin = role === "admin";

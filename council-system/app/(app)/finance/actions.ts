@@ -7,14 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 
 const TYPES = ["fine", "due", "collectible"];
 
-async function activeSemesterId(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const { data } = await supabase.from("semesters").select("id").eq("is_active", true).maybeSingle();
-  return data?.id as string | undefined;
-}
-
 // Charge one member, a section, or every active member. target = member id | "all" | "section:<name>".
 export async function chargeMembers(_: ActionState, fd: FormData): Promise<ActionState> {
-  const { org } = await requireRole("admin", "officer");
+  const { org, semester } = await requireRole("admin", "officer");
   const type = text(fd, "type");
   const amount = positiveMoney(text(fd, "amount"));
   const target = text(fd, "target");
@@ -22,9 +17,9 @@ export async function chargeMembers(_: ActionState, fd: FormData): Promise<Actio
   if (!amount) return { error: "Enter an amount greater than zero, like 150 or 150.00." };
   if (!target) return { error: "Pick who to charge." };
 
-  const supabase = await createClient();
-  const semesterId = await activeSemesterId(supabase);
+  const semesterId = semester?.id;
   if (!semesterId) return { error: "Set an active semester first." };
+  const supabase = await createClient();
 
   let query = supabase.from("members").select("id").eq("active", true);
   if (target.startsWith("section:")) query = query.eq("section", target.slice(8));
@@ -64,7 +59,7 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
 }
 
 export async function recordContribution(_: ActionState, fd: FormData): Promise<ActionState> {
-  const { org } = await requireRole("admin", "officer");
+  const { org, semester } = await requireRole("admin", "officer");
   const amount = positiveMoney(text(fd, "amount"));
   const description = text(fd, "description");
   if (!amount) return { error: "Enter an amount greater than zero." };
@@ -74,7 +69,7 @@ export async function recordContribution(_: ActionState, fd: FormData): Promise<
   const { error } = await supabase.from("payments").insert({
     org_id: org.id,
     member_id: optional(fd, "member_id"),
-    semester_id: await activeSemesterId(supabase),
+    semester_id: semester?.id ?? null,
     amount,
     description,
     type: "contribution",

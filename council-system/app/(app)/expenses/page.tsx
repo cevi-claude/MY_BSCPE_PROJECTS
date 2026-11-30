@@ -9,9 +9,8 @@ import { deleteExpense } from "./actions";
 export const instant = false;
 
 export default async function ExpensesPage() {
-  const { role } = await requireRole("admin", "officer");
+  const { role, semester } = await requireRole("admin", "officer");
   const supabase = await createClient();
-  const { data: semester } = await supabase.from("semesters").select("id, name").eq("is_active", true).maybeSingle();
   const { data: expenses } = await supabase
     .from("expenses")
     .select("id, amount, description, date, receipt_path")
