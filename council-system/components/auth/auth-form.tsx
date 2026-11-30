@@ -30,7 +30,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             <Input id="email" name="email" type="email" autoComplete="email" required />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="password">Password</Label>
+            <div className="flex items-baseline justify-between">
+              <Label htmlFor="password">Password</Label>
+              {!isSignup && (
+                <Link href="/forgot-password" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+                  Forgot password?
+                </Link>
+              )}
+            </div>
             <Input
               id="password"
               name="password"

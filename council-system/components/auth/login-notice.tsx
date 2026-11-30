@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 const NOTICES: Record<string, string> = {
   confirmed: "Email confirmed. Sign in to continue.",
   "link-expired": "That link has expired or was already used. Sign in, or sign up again for a new link.",
+  "reset-failed": "That reset link didn't work. Open it in the same browser where you asked for it, or request a new one under \"Forgot password?\".",
 };
 
 export function LoginNotice() {
