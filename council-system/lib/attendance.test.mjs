@@ -1,7 +1,7 @@
 // Run: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { detectColumns, fineCents, isPresent, matchScans, noTimeOut, parseScanTime } from "./attendance.ts";
+import { clockLabel, detectColumns, fineCents, isLate, isPresent, matchScans, noTimeOut, parseScanTime } from "./attendance.ts";
 
 test("parses export time formats as Asia/Manila", () => {
   assert.equal(parseScanTime("2026-12-05 07:52", "2026-12-05"), "2026-12-04T23:52:00.000Z");
@@ -65,4 +65,15 @@ test("half fine for a missing Time Out only when the event asks for it", () => {
   assert.equal(fineCents(inOnly, { require_time_out: false, half_fine_no_time_out: true }, 5000), 0); // Time Out not required
   assert.equal(noTimeOut(inOnly, true), true);
   assert.equal(noTimeOut(undefined, true), false);
+});
+
+test("late = scanned Time In after the cutoff, Manila time", () => {
+  const at = (hhmm) => ({ time_in: parseScanTime(`2026-12-05 ${hhmm}`, "2026-12-05") });
+  assert.equal(isLate(at("08:50"), "2026-12-05", "08:50:00"), false); // on the dot is on time
+  assert.equal(isLate(at("08:51"), "2026-12-05", "08:50:00"), true);
+  assert.equal(isLate(at("09:17"), "2026-12-05", "08:50"), true);
+  assert.equal(isLate(at("09:17"), "2026-12-05", null), false); // no cutoff set
+  assert.equal(isLate({ ...at("09:17"), source: "manual" }, "2026-12-05", "08:50"), false); // manual time = save time
+  assert.equal(isLate(undefined, "2026-12-05", "08:50"), false);
+  assert.match(clockLabel("08:50:00"), /^8:50\s?AM$/i);
 });

@@ -8,6 +8,21 @@ export const isPresent = (a: { time_in: string | null; time_out: string | null }
 export const noTimeOut = (a: { time_in: string | null; time_out: string | null } | undefined, requireTimeOut: boolean) =>
   !!a?.time_in && !isPresent(a, requireTimeOut);
 
+// Late = scanned Time In after the event's cutoff (Asia/Manila wall time, "HH:MM" or "HH:MM:SS").
+// Manual check-ins don't count: their time is when the officer pressed Save, not when the student arrived.
+export function isLate(
+  a: { time_in: string | null; source?: string | null } | undefined,
+  eventDate: string,
+  lateAfter: string | null,
+) {
+  if (!lateAfter || !a?.time_in || a.source === "manual") return false;
+  return Date.parse(a.time_in) > Date.parse(`${eventDate}T${lateAfter.slice(0, 5)}:00+08:00`);
+}
+
+const clock = new Intl.DateTimeFormat("en-PH", { timeStyle: "short", timeZone: "Asia/Manila" });
+// "08:50:00" → "8:50 AM"
+export const clockLabel = (hhmm: string) => clock.format(new Date(`2000-01-01T${hhmm.slice(0, 5)}:00+08:00`));
+
 // Fine in cents for one person. Same rule as generate_event_fines() in SQL: absent → full rate;
 // no Time Out → half the rate (rounded to the centavo) if the event says so, else full; present → 0.
 export function fineCents(

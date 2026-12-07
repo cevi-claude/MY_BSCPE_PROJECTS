@@ -3,7 +3,7 @@
 import Papa from "papaparse";
 import { useMemo, useState, useTransition } from "react";
 import { importAttendance } from "@/app/(app)/events/actions";
-import { detectColumns, isPresent, matchScans, noTimeOut, mergeScan, type Column, type Columns, type MatchedScan, type RosterMember } from "@/lib/attendance";
+import { detectColumns, isLate, isPresent, matchScans, noTimeOut, mergeScan, type Column, type Columns, type MatchedScan, type RosterMember } from "@/lib/attendance";
 import type { ActionState } from "@/lib/form";
 import { Button } from "@/components/ui/button";
 import { FormStatus } from "@/components/ui/form-status";
@@ -19,11 +19,13 @@ export function ImportAttendance({
   eventId,
   eventDate,
   requireTimeOut,
+  lateAfter,
   roster,
 }: {
   eventId: string;
   eventDate: string;
   requireTimeOut: boolean;
+  lateAfter: string | null;
   roster: RosterMember[];
 }) {
   const [file, setFile] = useState<{ headers: string[]; records: Record<string, string>[] } | null>(null);
@@ -170,6 +172,7 @@ export function ImportAttendance({
                       <td className="px-3 py-1.5">{t(s.time_out)}</td>
                       <td className={`px-3 py-1.5 text-xs font-medium ${isPresent(s, requireTimeOut) ? "" : "text-destructive"}`}>
                         {isPresent(s, requireTimeOut) ? "Present" : noTimeOut(s, requireTimeOut) ? "No Time Out" : "Absent"}
+                        {isLate(s, eventDate, lateAfter) && " · late"}
                       </td>
                     </tr>
                   ))}

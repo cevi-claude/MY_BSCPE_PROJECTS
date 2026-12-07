@@ -17,12 +17,13 @@ export type EventFields = {
   member_fine: number;
   require_time_out: boolean;
   half_fine_no_time_out: boolean;
+  late_after: string | null;
 };
 
 // Create (no event; defaults from org settings) or edit.
 export function EventForm({ event, defaults }: { event?: EventFields; defaults: { officer_fine: number; member_fine: number; date: string } }) {
   const [state, action, pending] = useActionState(saveEvent, null);
-  const v = event ?? { ...defaults, name: "", venue: "", description: "", require_time_out: false, half_fine_no_time_out: false };
+  const v = event ?? { ...defaults, name: "", venue: "", description: "", require_time_out: false, half_fine_no_time_out: false, late_after: null };
 
   return (
     <form action={action} className="grid gap-3">
@@ -54,6 +55,11 @@ export function EventForm({ event, defaults }: { event?: EventFields; defaults: 
           <Label htmlFor="member_fine">Member fine if absent (₱)</Label>
           <Input id="member_fine" name="member_fine" type="number" min="0" step="0.01" defaultValue={Number(v.member_fine).toFixed(2)} required />
         </div>
+      </div>
+      <div className="grid gap-1.5 sm:max-w-56">
+        <Label htmlFor="late_after">Late after (optional)</Label>
+        <Input id="late_after" name="late_after" type="time" defaultValue={v.late_after?.slice(0, 5) ?? ""} />
+        <p className="text-xs text-muted-foreground">Scanned Time Ins after this are marked late.</p>
       </div>
       <fieldset className="grid gap-2 text-sm">
         <label className="flex items-center gap-2">

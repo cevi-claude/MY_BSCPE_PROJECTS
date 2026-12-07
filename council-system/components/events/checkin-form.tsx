@@ -13,6 +13,7 @@ export type CheckinPerson = {
   detail: string | null; // position or section
   present: boolean;
   partial: boolean; // Time In but no required Time Out
+  late: boolean; // scanned Time In after the event's cutoff
 };
 
 // Checked = present, unchecked = absent. Filtering hides rows but keeps them in the form.
@@ -63,6 +64,7 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
                 <span className="block truncate font-semibold">{p.full_name}</span>
                 <span className="block truncate text-sm text-muted-foreground">{[p.id_number, p.detail].filter(Boolean).join(" · ")}</span>
               </span>
+              {p.late && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand-strong">Late</span>}
               {p.partial && !checked.has(p.id) && <span className="text-xs text-muted-foreground">No Time Out</span>}
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${checked.has(p.id) ? "bg-paid-soft text-paid" : "bg-owed-soft text-owed"}`}>
                 {checked.has(p.id) ? "Present" : "Absent"}

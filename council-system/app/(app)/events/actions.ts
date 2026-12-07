@@ -22,10 +22,12 @@ export async function saveEvent(_: ActionState, fd: FormData): Promise<ActionSta
     member_fine: money(text(fd, "member_fine") || "0"),
     require_time_out: fd.get("require_time_out") === "on",
     half_fine_no_time_out: fd.get("half_fine_no_time_out") === "on",
+    late_after: optional(fd, "late_after"),
   };
   if (!row.name) return { error: "Name is required." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) return { error: "Pick a date." };
   if (row.officer_fine === null || row.member_fine === null) return { error: "Fines must be amounts like 50 or 50.00." };
+  if (row.late_after && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(row.late_after)) return { error: "Late cutoff must be a time like 08:50." };
 
   const supabase = await createClient();
   if (id) {
