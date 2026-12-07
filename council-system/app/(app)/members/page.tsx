@@ -1,5 +1,7 @@
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { NO_SEMESTER } from "@/lib/form";
+import { toCents } from "@/lib/format";
 import { MemberForm } from "@/components/members/member-form";
 import { MemberTable } from "@/components/members/member-table";
 import { ExportButtons } from "@/components/reports/export-buttons";
@@ -9,12 +11,19 @@ import { Upload, UserPlus } from "lucide-react";
 export const instant = false;
 
 export default async function MembersPage() {
-  const { org } = await requireRole("admin", "officer");
+  const { org, semester } = await requireRole("admin", "officer");
   const supabase = await createClient();
-  const { data: members } = await supabase
-    .from("members")
-    .select("id, id_number, full_name, section, year_level, email, active")
-    .order("full_name");
+  const [{ data: members }, { data: owing }, { data: accounts }, { data: terms }] = await Promise.all([
+    supabase.from("members").select("id, id_number, full_name, section, year_level, email, active").order("full_name"),
+    supabase.from("obligation_balances").select("member_id, remaining").gt("remaining", 0),
+    supabase.from("profiles").select("member_id").not("member_id", "is", null),
+    supabase.from("officer_terms").select("member_id, position").eq("semester_id", semester?.id ?? NO_SEMESTER),
+  ]);
+  const owed = new Map<string, number>();
+  for (const o of owing ?? []) owed.set(o.member_id, (owed.get(o.member_id) ?? 0) + toCents(o.remaining));
+  const linked = new Set((accounts ?? []).map((a) => a.member_id as string));
+  const position = new Map((terms ?? []).map((t) => [t.member_id as string, t.position as string]));
+  const roster = (members ?? []).map((m) => ({ ...m, owedCents: owed.get(m.id) ?? 0, linked: linked.has(m.id), position: position.get(m.id) }));
 
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
@@ -35,7 +44,7 @@ export default async function MembersPage() {
       <Panel label="Add a member" icon={UserPlus}>
         <MemberForm />
       </Panel>
-      <MemberTable members={members ?? []} />
+      <MemberTable members={roster} />
     </div>
   );
 }

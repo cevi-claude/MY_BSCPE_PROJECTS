@@ -106,7 +106,7 @@ export function IconTile({ icon: Icon, tone = "brand" }: { icon: LucideIcon; ton
 
 export function Initials({ name }: { name: string }) {
   const s = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
-  return <span className="grid size-10 flex-none place-items-center rounded-xl bg-brand-soft text-sm font-bold text-brand-strong">{s || "?"}</span>;
+  return <span aria-hidden className="grid size-10 flex-none place-items-center rounded-xl bg-brand-soft text-sm font-bold text-brand-strong">{s || "?"}</span>;
 }
 
 const mon = new Intl.DateTimeFormat("en-PH", { month: "short", timeZone: "Asia/Manila" });

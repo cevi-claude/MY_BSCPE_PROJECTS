@@ -11,6 +11,8 @@ import { HandHeart, Pencil, Plus } from "lucide-react";
 
 export const instant = false;
 
+const unpaidLabel = (n: number) => `${n} unpaid ${n === 1 ? "item" : "items"}`;
+
 type Term = { position: string; semester: { name: string; is_active: boolean } | null };
 
 export default async function MemberPage({ params }: PageProps<"/members/[id]">) {
@@ -41,7 +43,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
       />
       {(!member.active || termList.length > 0) && (
         <div className="flex flex-wrap gap-1.5">
-          {!member.active && <Chip tone="owed">Inactive</Chip>}
+          {!member.active && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold text-muted-foreground">Inactive</span>}
           {termList.map((t) => (
             <Chip key={t.semester?.name} tone="brand">
               {t.position} · {t.semester?.name}{t.semester?.is_active ? " (current)" : ""}
@@ -52,7 +54,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
 
       {owed !== null && (
         owed > 0
-          ? <Hero tone="owed" label="Owes" cents={owed} note={`${rows.filter((r) => toCents(r.remaining) > 0).length} unpaid item(s)`} />
+          ? <Hero tone="owed" label="Owes" cents={owed} note={unpaidLabel(rows.filter((r) => toCents(r.remaining) > 0).length)} />
           : <Hero tone="paid" label="Balance" cents={0} note="Fully paid" />
       )}
 

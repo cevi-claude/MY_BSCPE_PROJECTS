@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { CircleCheck, Search } from "lucide-react";
+import { IconTile, List, Row } from "@/components/dashboard/parts";
 import { deleteObligation } from "@/app/(app)/finance/actions";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { DeleteButton } from "./delete-button";
@@ -39,6 +40,9 @@ export function ChargeCards({
   const shown = rows.filter(
     (r) => (type === "all" || r.type === type) && (!needle || (names?.[r.member_id] ?? "").toLowerCase().includes(needle)),
   );
+  // Unpaid get the big cards; settled charges (only on a member's ledger) shrink to rows below.
+  const open = shown.filter((r) => toCents(r.remaining) > 0);
+  const settled = shown.filter((r) => toCents(r.remaining) <= 0);
 
   return (
     <div className="grid gap-3">
@@ -72,7 +76,7 @@ export function ChargeCards({
       )}
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {shown.map((r) => {
+        {open.map((r) => {
           const owed = toCents(r.remaining);
           const paid = toCents(r.paid);
           const name = names?.[r.member_id];
@@ -80,7 +84,7 @@ export function ChargeCards({
             <article key={r.id} className="grid content-start gap-3 rounded-2xl border bg-card p-4">
               <div className="flex items-start gap-3">
                 {name && (
-                  <span className="grid size-10 flex-none place-items-center rounded-xl bg-brand-soft text-sm font-bold text-brand-strong">{initials(name)}</span>
+                  <span aria-hidden className="grid size-10 flex-none place-items-center rounded-xl bg-brand-soft text-sm font-bold text-brand-strong">{initials(name)}</span>
                 )}
                 <div className="min-w-0 flex-1">
                   {name ? (
@@ -92,27 +96,37 @@ export function ChargeCards({
                     {[name && (TYPE_LABEL[r.type] ?? r.type), r.description].filter(Boolean).join(" · ") || formatDate(r.created_at)}
                   </p>
                 </div>
-                {canDelete && (
+                {canDelete && paid === 0 && (
                   <DeleteButton action={deleteObligation.bind(null, r.id)} confirmText="Delete this charge? This can't be undone." />
                 )}
               </div>
               <div className="flex items-end justify-between gap-2">
                 <div>
-                  <p className={`text-[26px] leading-none font-extrabold tabular-nums ${owed > 0 ? "text-owed" : "text-paid"}`}>
-                    {owed > 0 ? formatPeso(owed) : "Paid"}
-                  </p>
+                  <p className="text-[26px] leading-none font-extrabold text-owed tabular-nums">{formatPeso(owed)}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {paid > 0 && owed > 0 ? `${formatPeso(paid)} of ${formatPeso(toCents(r.amount))} paid` : owed > 0 ? `Charged ${formatDate(r.created_at)}` : formatPeso(toCents(r.amount))}
-                    {r.due_date && owed > 0 && ` · due ${formatDate(r.due_date)}`}
+                    {paid > 0 ? `${formatPeso(paid)} of ${formatPeso(toCents(r.amount))} paid` : `Charged ${formatDate(r.created_at)}`}
+                    {r.due_date && ` · due ${formatDate(r.due_date)}`}
                   </p>
                 </div>
-                {owed === 0 && <span className="rounded-full bg-paid-soft px-2.5 py-0.5 text-xs font-bold text-paid">Paid</span>}
               </div>
-              {canPay && owed > 0 && <PayForm obligationId={r.id} remainingCents={owed} />}
+              {canPay && <PayForm obligationId={r.id} remainingCents={owed} />}
             </article>
           );
         })}
       </div>
+      {settled.length > 0 && (
+        <List>
+          {settled.map((r) => (
+            <Row
+              key={r.id}
+              icon={<IconTile icon={CircleCheck} tone="paid" />}
+              title={[names?.[r.member_id], TYPE_LABEL[r.type] ?? r.type].filter(Boolean).join(" · ")}
+              sub={["Paid", r.description, `charged ${formatDate(r.created_at)}`].filter(Boolean).join(" · ")}
+              end={<span className="font-bold whitespace-nowrap text-paid tabular-nums">{formatPeso(toCents(r.amount))}</span>}
+            />
+          ))}
+        </List>
+      )}
       {shown.length === 0 && (
         <p className="rounded-2xl border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
           {rows.length ? "No one matches. Try another name or filter." : names ? "Everyone is paid up. Nice work." : "No fines, dues, or collectibles yet."}
