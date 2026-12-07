@@ -119,7 +119,8 @@ export default async function DashboardPage() {
                   key={o.id}
                   icon={<IconTile icon={HandCoins} tone="owed" />}
                   title={i > 0 ? o.description.slice(i + 2) : TYPE_LABEL[o.type] ?? o.type}
-                  sub={[i > 0 ? `Fine · ${o.description.slice(0, i)}` : o.description, o.due_date && `Due ${formatDate(o.due_date)}`].filter(Boolean).join(" · ")}
+                  // Due date first, so a narrow screen truncates the description, not the date.
+                  sub={[o.due_date && `Due ${formatDate(o.due_date)}`, i > 0 ? `Fine · ${o.description.slice(0, i)}` : o.description].filter(Boolean).join(" · ")}
                   end={<Chip tone="owed">{formatPeso(toCents(o.remaining))}</Chip>}
                 />
               );
