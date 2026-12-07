@@ -51,7 +51,7 @@ export default async function AnnouncementsPage() {
               {body}
             </Link>
           ) : (
-            <article key={a.id} id={a.id} className="scroll-mt-20 rounded-2xl border bg-card p-4 target:border-primary target:ring-2 target:ring-primary/20">{body}</article>
+            <article key={a.id} id={a.id} className="scroll-mt-20 rounded-2xl border bg-card p-4">{body}</article>
           );
         })}
         {!items?.length && <p className="rounded-2xl border bg-card px-4 py-5 text-center text-sm text-muted-foreground">No announcements yet.</p>}
