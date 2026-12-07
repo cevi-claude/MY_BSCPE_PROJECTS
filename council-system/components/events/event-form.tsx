@@ -18,12 +18,13 @@ export type EventFields = {
   require_time_out: boolean;
   half_fine_no_time_out: boolean;
   late_after: string | null;
+  late_fine: number;
 };
 
 // Create (no event; defaults from org settings) or edit.
 export function EventForm({ event, defaults }: { event?: EventFields; defaults: { officer_fine: number; member_fine: number; date: string } }) {
   const [state, action, pending] = useActionState(saveEvent, null);
-  const v = event ?? { ...defaults, name: "", venue: "", description: "", require_time_out: false, half_fine_no_time_out: false, late_after: null };
+  const v = event ?? { ...defaults, name: "", venue: "", description: "", require_time_out: false, half_fine_no_time_out: false, late_after: null, late_fine: 0 };
 
   return (
     <form action={action} className="grid gap-3">
@@ -56,10 +57,17 @@ export function EventForm({ event, defaults }: { event?: EventFields; defaults: 
           <Input id="member_fine" name="member_fine" type="number" min="0" step="0.01" defaultValue={Number(v.member_fine).toFixed(2)} required />
         </div>
       </div>
-      <div className="grid gap-1.5 sm:max-w-56">
-        <Label htmlFor="late_after">Late after (optional)</Label>
-        <Input id="late_after" name="late_after" type="time" defaultValue={v.late_after?.slice(0, 5) ?? ""} />
-        <p className="text-xs text-muted-foreground">Scanned Time Ins after this are marked late.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <Label htmlFor="late_after">Late after (optional)</Label>
+          <Input id="late_after" name="late_after" type="time" defaultValue={v.late_after?.slice(0, 5) ?? ""} />
+          <p className="text-xs text-muted-foreground">Scanned Time Ins after this are marked late.</p>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="late_fine">Late fine (₱)</Label>
+          <Input id="late_fine" name="late_fine" type="number" min="0" step="0.01" defaultValue={Number(v.late_fine).toFixed(2)} />
+          <p className="text-xs text-muted-foreground">Added to anything else they owe for this event. 0 = no fine.</p>
+        </div>
       </div>
       <fieldset className="grid gap-2 text-sm">
         <label className="flex items-center gap-2">

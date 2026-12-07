@@ -28,7 +28,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const [{ data: event }, { data: roster }, { data: terms }, { data: attendance }, { data: fines }] = await Promise.all([
     supabase
       .from("events")
-      .select("id, name, date, venue, description, officer_fine, member_fine, require_time_out, half_fine_no_time_out, late_after, fines_generated, locked, semester_id")
+      .select("id, name, date, venue, description, officer_fine, member_fine, require_time_out, half_fine_no_time_out, late_after, late_fine, fines_generated, locked, semester_id")
       .eq("id", id)
       .maybeSingle(),
     supabase.from("members").select("id, id_number, full_name, section").eq("active", true).order("full_name"),
@@ -56,7 +56,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const absentMembers = members.filter((p) => !p.present).length;
   const officerRate = toCents(event.officer_fine);
   const memberRate = toCents(event.member_fine);
-  const due = people.map((p) => fineCents(p.a, event, p.position ? officerRate : memberRate)).filter((c) => c > 0);
+  const lateRate = toCents(event.late_fine);
+  const due = people.map((p) => fineCents(p.a, event, p.position ? officerRate : memberRate, lateRate)).filter((c) => c > 0);
   const preview = due.length;
   const previewTotal = due.reduce((s, c) => s + c, 0);
   const fineTotal = (fines ?? []).reduce((s, f) => s + toCents(f.amount), 0);
@@ -87,6 +88,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
           <p className="text-sm text-muted-foreground">Fines if absent</p>
           <p className="font-bold whitespace-nowrap tabular-nums">{formatPeso(officerRate)} <span className="text-sm font-normal text-muted-foreground">officer</span> · {formatPeso(memberRate)} <span className="text-sm font-normal text-muted-foreground">member</span></p>
           {event.require_time_out && event.half_fine_no_time_out && <p className="text-xs text-muted-foreground">Half if Time Out is missing</p>}
+          {event.late_after && lateRate > 0 && <p className="text-xs text-muted-foreground">+{formatPeso(lateRate)} if late</p>}
         </div>
       </section>
 

@@ -77,3 +77,15 @@ test("late = scanned Time In after the cutoff, Manila time", () => {
   assert.equal(isLate(undefined, "2026-12-05", "08:50"), false);
   assert.match(clockLabel("08:50:00"), /^8:50\s?AM$/i);
 });
+
+test("late fine is added on top of whatever else the person owes", () => {
+  const ev = { require_time_out: true, half_fine_no_time_out: true, date: "2026-12-05", late_after: "08:50:00" };
+  const scan = (tin, tout) => ({ time_in: parseScanTime(`2026-12-05 ${tin}`, "2026-12-05"), time_out: tout });
+  assert.equal(fineCents(scan("08:40", "x"), ev, 5000, 2000), 0); // on time, present
+  assert.equal(fineCents(scan("09:17", "x"), ev, 5000, 2000), 2000); // late, present
+  assert.equal(fineCents(scan("09:17", null), ev, 5000, 2000), 4500); // late + half for no Time Out
+  assert.equal(fineCents(undefined, ev, 5000, 2000), 5000); // absent: never late
+  assert.equal(fineCents({ ...scan("09:17", "x"), source: "manual" }, ev, 5000, 2000), 0); // manual: not late
+  assert.equal(fineCents(scan("09:17", "x"), { ...ev, late_after: null }, 5000, 2000), 0); // no cutoff
+  assert.equal(fineCents(scan("09:17", "x"), ev, 5000), 0); // no late fine set
+});

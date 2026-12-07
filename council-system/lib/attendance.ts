@@ -25,13 +25,16 @@ export const clockLabel = (hhmm: string) => clock.format(new Date(`2000-01-01T${
 
 // Fine in cents for one person. Same rule as generate_event_fines() in SQL: absent → full rate;
 // no Time Out → half the rate (rounded to the centavo) if the event says so, else full; present → 0.
+// Plus the late fine when the scanned Time In is after the cutoff (added on top: one fine per person per event).
 export function fineCents(
-  a: { time_in: string | null; time_out: string | null } | undefined,
-  ev: { require_time_out: boolean; half_fine_no_time_out: boolean },
+  a: { time_in: string | null; time_out: string | null; source?: string | null } | undefined,
+  ev: { require_time_out: boolean; half_fine_no_time_out: boolean; date?: string; late_after?: string | null },
   rateCents: number,
+  lateCents = 0,
 ) {
-  if (isPresent(a, ev.require_time_out)) return 0;
-  return noTimeOut(a, ev.require_time_out) && ev.half_fine_no_time_out ? Math.round(rateCents / 2) : rateCents;
+  const late = isLate(a, ev.date ?? "", ev.late_after ?? null) ? lateCents : 0;
+  if (isPresent(a, ev.require_time_out)) return late;
+  return late + (noTimeOut(a, ev.require_time_out) && ev.half_fine_no_time_out ? Math.round(rateCents / 2) : rateCents);
 }
 
 // Spec: lowercase, trimmed, collapsed spaces.
