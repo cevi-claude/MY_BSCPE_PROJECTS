@@ -68,7 +68,7 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.51 0 0); /* 5.3:1 on --surface */
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -87,9 +87,9 @@
   --brand-soft: #e4e9f2;
   /* Page ground behind white cards, and fixed status colours (never derived from the brand). */
   --surface: #f5f6f8;
-  --owed: #d63b30;
+  --owed: #c4342a; /* 5.4:1 on white, 4.9:1 on owed-soft */
   --owed-soft: #fff0ee;
-  --paid: #0f8a5b;
+  --paid: #0b7a50; /* 5.4:1 on white, 4.8:1 on paid-soft */
   --paid-soft: #e7f7ef;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);

@@ -32,15 +32,18 @@ export function Hero({ label, cents, note, tone = "brand", children }: {
   );
 }
 
-export function Stat({ label, cents, value, tone }: { label: string; cents?: number; value?: string; tone?: "owed" }) {
-  return (
-    <div className="rounded-2xl border bg-card px-4 py-3">
+// tone="owed" turns the number red only when there is something owed: ₱0.00 stays calm.
+export function Stat({ label, cents, value, tone, href }: { label: string; cents?: number; value?: string; tone?: "owed"; href?: string }) {
+  const body = (
+    <>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className={`text-xl font-extrabold whitespace-nowrap tabular-nums ${tone === "owed" ? "text-owed" : ""}`}>
+      <p className={`text-xl font-extrabold whitespace-nowrap tabular-nums ${tone === "owed" && (cents ?? 0) > 0 ? "text-owed" : ""}`}>
         {value ?? formatPeso(cents ?? 0)}
       </p>
-    </div>
+    </>
   );
+  const cls = "rounded-2xl border bg-card px-4 py-3";
+  return href ? <Link href={href} className={`${cls} block hover:border-primary`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
 export function QuickActions({ items }: { items: { href: string; label: string; icon: LucideIcon }[] }) {
@@ -58,12 +61,12 @@ export function QuickActions({ items }: { items: { href: string; label: string; 
   );
 }
 
-export function Section({ title, href, linkLabel, children }: { title: string; href?: string; linkLabel?: string; children: React.ReactNode }) {
+export function Section({ title, href, linkLabel, id, children }: { title: string; href?: string; linkLabel?: string; id?: string; children: React.ReactNode }) {
   return (
-    <section className="grid gap-2">
+    <section id={id} className="grid scroll-mt-20 gap-2">
       <div className="flex items-baseline justify-between px-0.5">
         <h2 className="text-[17px] font-bold">{title}</h2>
-        {href && <Link href={href} className="text-sm font-semibold text-brand-strong hover:underline">{linkLabel ?? "All"}</Link>}
+        {href && <Link href={href} className="-my-2 -mr-2 inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-strong hover:underline">{linkLabel ?? "See all"}</Link>}
       </div>
       {children}
     </section>

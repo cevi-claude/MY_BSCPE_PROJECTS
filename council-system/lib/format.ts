@@ -6,3 +6,6 @@ export const formatPeso = (cents: number) => peso.format(cents / 100);
 
 const date = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" });
 export const formatDate = (d: string) => date.format(new Date(d));
+
+// Obligation types as people read them.
+export const TYPE_LABEL: Record<string, string> = { fine: "Fine", due: "Semester due", collectible: "Collectible" };

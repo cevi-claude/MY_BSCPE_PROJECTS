@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, HandCoins, Megaphone, Plus, ScrollText } from "lucide-react";
 import { isStaff, requireOrg } from "@/lib/auth";
-import { formatDate, formatPeso, toCents } from "@/lib/format";
+import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -10,7 +11,6 @@ export const instant = false;
 
 type Summary = { income: number; expenses: number; income_by_category: Record<string, number>; unpaid_by_type: Record<string, number> };
 const EMPTY: Summary = { income: 0, expenses: 0, income_by_category: {}, unpaid_by_type: {} };
-const TYPE_LABEL: Record<string, string> = { fine: "Fine", due: "Semester due", collectible: "Collectible" };
 
 // Request-time values (the page is dynamic, after the session check).
 const weekAgoISO = () => new Date(Date.now() - 7 * 864e5).toISOString();
@@ -125,11 +125,11 @@ export default async function DashboardPage() {
   // ── Officer / admin home ──
   const recent = [
     ...(recentPay ?? []).map((p) => ({
-      id: p.id, date: p.paid_at as string, cents: toCents(p.amount),
+      id: p.id, date: p.paid_at as string, cents: toCents(p.amount), href: p.member_id ? `/members/${p.member_id}` : "/finance",
       title: p.type === "contribution" ? "Contribution" : "Payment received",
       sub: [p.member_id ? name.get(p.member_id) : p.description, formatDate(p.paid_at)].filter(Boolean).join(" · "),
     })),
-    ...(recentExp ?? []).map((e) => ({ id: e.id, date: e.date as string, cents: -toCents(e.amount), title: e.description as string, sub: `Expense · ${formatDate(e.date)}` })),
+    ...(recentExp ?? []).map((e) => ({ id: e.id, date: e.date as string, cents: -toCents(e.amount), title: e.description as string, sub: `Expense · ${formatDate(e.date)}`, href: "/expenses" })),
   ].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 5);
 
   return (
@@ -138,16 +138,16 @@ export default async function DashboardPage() {
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-stretch">
         <Hero label="Cash on hand" cents={toCents(a.income) - toCents(a.expenses)} note={<><ArrowDownLeft className="size-4" aria-hidden />{formatPeso(weekIn)} in the last 7 days</>} />
         <div className="grid grid-cols-2 gap-3">
-          <Stat label="Income · this sem" cents={toCents(s.income)} />
-          <Stat label="Expenses · this sem" cents={toCents(s.expenses)} />
-          <Stat label="Unpaid" cents={unpaid} tone="owed" />
-          <Stat label="Events · this sem" value={String(eventCount ?? 0)} />
+          <Stat label="Income · this sem" cents={toCents(s.income)} href="/finance" />
+          <Stat label="Expenses · this sem" cents={toCents(s.expenses)} href="/expenses" />
+          <Stat label="Unpaid" cents={unpaid} tone="owed" href="/finance#unpaid" />
+          <Stat label="Events · this sem" value={String(eventCount ?? 0)} href="/events" />
         </div>
       </div>
 
       <QuickActions
         items={[
-          { href: "/finance", label: "Record payment", icon: HandCoins },
+          { href: "/finance#unpaid", label: "Record payment", icon: HandCoins },
           { href: "/finance?charge=1", label: "Charge", icon: Plus },
           { href: "/events", label: "New event", icon: CalendarDays },
           { href: "/announcements", label: "Announce", icon: Megaphone },
@@ -174,17 +174,18 @@ export default async function DashboardPage() {
           <Section title="Recent" href="/finance">
             <List empty="No transactions yet.">
               {recent.map((t) => (
-                <Row
-                  key={t.id}
-                  icon={<IconTile icon={t.cents < 0 ? ArrowUpRight : ArrowDownLeft} tone={t.cents < 0 ? "owed" : "paid"} />}
-                  title={t.title}
-                  sub={t.sub}
-                  end={
-                    <span className={`font-bold whitespace-nowrap tabular-nums ${t.cents < 0 ? "" : "text-paid"}`}>
-                      {t.cents < 0 ? `−${formatPeso(-t.cents)}` : `+${formatPeso(t.cents)}`}
-                    </span>
-                  }
-                />
+                <Link key={t.id} href={t.href} className="block hover:bg-surface">
+                  <Row
+                    icon={<IconTile icon={t.cents < 0 ? ArrowUpRight : ArrowDownLeft} tone={t.cents < 0 ? "owed" : "paid"} />}
+                    title={t.title}
+                    sub={t.sub}
+                    end={
+                      <span className={`font-bold whitespace-nowrap tabular-nums ${t.cents < 0 ? "" : "text-paid"}`}>
+                        {t.cents < 0 ? `−${formatPeso(-t.cents)}` : `+${formatPeso(t.cents)}`}
+                      </span>
+                    }
+                  />
+                </Link>
               ))}
             </List>
           </Section>
@@ -193,13 +194,14 @@ export default async function DashboardPage() {
           <Section title="Needs attention" href="/finance" linkLabel="Finance">
             <List empty="Everyone is paid up. Nice work.">
               {(owing ?? []).map((o) => (
-                <Row
-                  key={o.id}
-                  icon={<Initials name={name.get(o.member_id) ?? "?"} />}
-                  title={name.get(o.member_id) ?? "Member"}
-                  sub={[TYPE_LABEL[o.type], o.description].filter(Boolean).join(" · ")}
-                  end={<Chip tone="owed">{formatPeso(toCents(o.remaining))}</Chip>}
-                />
+                <Link key={o.id} href={`/members/${o.member_id}`} className="block hover:bg-surface">
+                  <Row
+                    icon={<Initials name={name.get(o.member_id) ?? "?"} />}
+                    title={name.get(o.member_id) ?? "Member"}
+                    sub={[TYPE_LABEL[o.type], o.description].filter(Boolean).join(" · ")}
+                    end={<Chip tone="owed">{formatPeso(toCents(o.remaining))}</Chip>}
+                  />
+                </Link>
               ))}
             </List>
           </Section>

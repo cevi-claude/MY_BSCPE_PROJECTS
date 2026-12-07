@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ArrowDownLeft, HandHeart, Plus, Receipt } from "lucide-react";
+import { ArrowDownLeft, CircleCheck, HandHeart, Plus, Receipt } from "lucide-react";
 import { requireRole } from "@/lib/auth";
-import { formatDate, formatPeso, toCents } from "@/lib/format";
+import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards";
 import { ChargeForm, type MemberOption } from "@/components/finance/charge-form";
@@ -52,9 +52,15 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl leading-tight font-extrabold tracking-tight">Finance</h1>
-          <p className="text-sm text-muted-foreground">
-            <span className="font-bold text-owed tabular-nums">{formatPeso(total)}</span> unpaid from {people} {people === 1 ? "person" : "people"}
-          </p>
+          {total > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              <span className="font-bold text-owed tabular-nums">{formatPeso(total)}</span> unpaid from {people} {people === 1 ? "person" : "people"}
+            </p>
+          ) : (
+            <p className="flex items-center gap-1 text-sm font-semibold text-paid">
+              <CircleCheck className="size-4" aria-hidden /> Everyone is paid up
+            </p>
+          )}
         </div>
         <Link href="/expenses" className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold">
           <Receipt className="size-4" aria-hidden /> Expenses
@@ -76,7 +82,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
         </details>
       </div>
 
-      <Section title="Unpaid">
+      <Section title="Unpaid" id="unpaid">
         <ChargeCards rows={rows} names={names} canPay canDelete={isAdmin} />
       </Section>
 
@@ -86,10 +92,10 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
             <Row
               key={p.id}
               icon={<IconTile icon={ArrowDownLeft} tone="paid" />}
-              title={p.member_id ? names[p.member_id] ?? "Member" : "Non-member"}
+              title={p.member_id ? <Link href={`/members/${p.member_id}`} className="hover:underline">{names[p.member_id] ?? "Member"}</Link> : "Non-member"}
               sub={[
-                p.type === "contribution" ? `Contribution${p.description ? `: ${p.description}` : ""}` : [p.obligation?.type, p.obligation?.description].filter(Boolean).join(": "),
-                formatDate(p.paid_at),
+                formatDate(p.paid_at), // first, so a narrow screen truncates the label, not the date
+                ...(p.type === "contribution" ? ["Contribution", p.description] : [TYPE_LABEL[p.obligation?.type ?? ""], p.obligation?.description]),
               ].filter(Boolean).join(" · ")}
               end={
                 <span className="flex items-center gap-1">

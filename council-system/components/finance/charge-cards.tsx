@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { deleteObligation } from "@/app/(app)/finance/actions";
-import { formatDate, formatPeso, toCents } from "@/lib/format";
+import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { DeleteButton } from "./delete-button";
 import { PayForm } from "./pay-form";
 
@@ -20,7 +20,6 @@ export type BalanceRow = {
   created_at: string;
 };
 
-const TYPE_LABEL: Record<string, string> = { fine: "Fine", due: "Semester due", collectible: "Collectible" };
 const FILTERS = [["all", "All"], ["fine", "Fines"], ["due", "Dues"], ["collectible", "Collectibles"]] as const;
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 
@@ -43,7 +42,7 @@ export function ChargeCards({
 
   return (
     <div className="grid gap-3">
-      {names && (
+      {names && rows.length > 0 && (
         <div className="grid gap-2">
           <label className="flex h-11 items-center gap-2 rounded-xl border bg-card px-3 focus-within:ring-2 focus-within:ring-ring/50">
             <Search className="size-4 text-muted-foreground" aria-hidden />
