@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useActionState } from "react";
 import { recordPayment } from "@/app/(app)/finance/actions";
 import { FormStatus } from "@/components/ui/form-status";
+import { todayManila } from "@/lib/form";
 
 // Record a payment against one charge. Amount starts at the full balance; edit it for a partial payment.
 export function PayForm({ obligationId, remainingCents }: { obligationId: string; remainingCents: number }) {
@@ -28,15 +29,23 @@ export function PayForm({ obligationId, remainingCents }: { obligationId: string
             required
           />
         </label>
-        <button
+        <input
+          name="paid_on"
+          type="date"
+          defaultValue={todayManila()}
+          max={todayManila()}
+          aria-label="Paid on"
+          className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-base"
+        />
+      </div>
+      <button
           type="submit"
           disabled={pending}
-          className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold whitespace-nowrap text-primary-foreground disabled:opacity-60"
+          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold whitespace-nowrap text-primary-foreground disabled:opacity-60"
         >
           <Check className="size-4" aria-hidden />
           {pending ? "Saving…" : "Record payment"}
         </button>
-      </div>
       {state?.error && <FormStatus state={state} />}
     </form>
   );

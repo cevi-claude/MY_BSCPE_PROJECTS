@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { requireRole } from "@/lib/auth";
-import { dbError, optional, positiveMoney, text, type ActionState } from "@/lib/form";
+import { dbError, optional, paidOn, positiveMoney, text, type ActionState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 
 const TYPES = ["fine", "due", "collectible"];
@@ -48,11 +48,13 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
   const { org } = await requireRole("admin", "officer");
   const amount = positiveMoney(text(fd, "amount"));
   if (!amount) return { error: "Enter an amount greater than zero." };
+  const date = paidOn(fd);
+  if (date.error) return { error: date.error };
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("payments")
-    .insert({ org_id: org.id, obligation_id: text(fd, "obligation_id"), amount, type: "payment" });
+    .insert({ org_id: org.id, obligation_id: text(fd, "obligation_id"), amount, type: "payment", ...(date.at && { paid_at: date.at }) });
   if (error) return { error: dbError(error) };
   refresh();
   return { ok: "Paid." };
@@ -64,6 +66,8 @@ export async function recordContribution(_: ActionState, fd: FormData): Promise<
   const description = text(fd, "description");
   if (!amount) return { error: "Enter an amount greater than zero." };
   if (!description) return { error: "Say what the contribution is for or who gave it." };
+  const date = paidOn(fd);
+  if (date.error) return { error: date.error };
 
   const supabase = await createClient();
   const { error } = await supabase.from("payments").insert({
@@ -73,6 +77,7 @@ export async function recordContribution(_: ActionState, fd: FormData): Promise<
     amount,
     description,
     type: "contribution",
+    ...(date.at && { paid_at: date.at }),
   });
   if (error) return { error: dbError(error) };
   refresh();

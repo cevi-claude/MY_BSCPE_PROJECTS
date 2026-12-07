@@ -19,3 +19,13 @@ export function dbError(e: { code?: string; message: string }, unique = "That re
 
 // Matches no row: lets a query run (and return nothing) when there is no active semester.
 export const NO_SEMESTER = "00000000-0000-0000-0000-000000000000";
+
+// "Paid on" from a form. Blank or today → no value, so the DB stamps now() and same-day order stays right.
+// An earlier day → noon Manila that day. Future dates are refused.
+export function paidOn(fd: FormData, today = todayManila()): { at?: string; error?: string } {
+  const d = text(fd, "paid_on");
+  if (!d || d === today) return {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { error: "Pick a valid payment date." };
+  if (d > today) return { error: "The payment date can't be in the future." };
+  return { at: `${d}T12:00:00+08:00` };
+}

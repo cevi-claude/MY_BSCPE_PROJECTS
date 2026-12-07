@@ -82,9 +82,11 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
         </details>
       </div>
 
-      <Section title="Unpaid" id="unpaid">
-        <ChargeCards rows={rows} names={names} canPay canDelete={isAdmin} />
-      </Section>
+      {rows.length > 0 && (
+        <Section title="Unpaid" id="unpaid">
+          <ChargeCards rows={rows} names={names} canPay canDelete={isAdmin} />
+        </Section>
+      )}
 
       <Section title="Recent payments">
         <List empty="No payments yet.">
