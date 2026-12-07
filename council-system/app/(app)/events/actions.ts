@@ -21,6 +21,7 @@ export async function saveEvent(_: ActionState, fd: FormData): Promise<ActionSta
     officer_fine: money(text(fd, "officer_fine") || "0"),
     member_fine: money(text(fd, "member_fine") || "0"),
     require_time_out: fd.get("require_time_out") === "on",
+    half_fine_no_time_out: fd.get("half_fine_no_time_out") === "on",
   };
   if (!row.name) return { error: "Name is required." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) return { error: "Pick a date." };

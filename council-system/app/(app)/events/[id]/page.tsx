@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
-import { isPresent } from "@/lib/attendance";
+import { fineCents, isPresent } from "@/lib/attendance";
 import { formatDate, formatPeso, toCents } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { CheckinForm, type CheckinPerson } from "@/components/events/checkin-form";
@@ -28,7 +28,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const [{ data: event }, { data: roster }, { data: terms }, { data: attendance }, { data: fines }] = await Promise.all([
     supabase
       .from("events")
-      .select("id, name, date, venue, description, officer_fine, member_fine, require_time_out, fines_generated, locked, semester_id")
+      .select("id, name, date, venue, description, officer_fine, member_fine, require_time_out, half_fine_no_time_out, fines_generated, locked, semester_id")
       .eq("id", id)
       .maybeSingle(),
     supabase.from("members").select("id, id_number, full_name, section").eq("active", true).order("full_name"),
@@ -45,7 +45,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const people = (roster ?? []).map((m) => {
     const a = att.get(m.id);
     const present = isPresent(a, event.require_time_out);
-    return { ...m, present, partial: !!a?.time_in && !present, position: position.get(m.id) ?? null };
+    return { ...m, a, present, partial: !!a?.time_in && !present, position: position.get(m.id) ?? null };
   });
   const officers = people.filter((p) => p.position);
   const members = people.filter((p) => !p.position);
@@ -56,8 +56,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const absentMembers = members.filter((p) => !p.present).length;
   const officerRate = toCents(event.officer_fine);
   const memberRate = toCents(event.member_fine);
-  const preview = (officerRate > 0 ? absentOfficers : 0) + (memberRate > 0 ? absentMembers : 0);
-  const previewTotal = absentOfficers * officerRate + absentMembers * memberRate;
+  const due = people.map((p) => fineCents(p.a, event, p.position ? officerRate : memberRate)).filter((c) => c > 0);
+  const preview = due.length;
+  const previewTotal = due.reduce((s, c) => s + c, 0);
   const fineTotal = (fines ?? []).reduce((s, f) => s + toCents(f.amount), 0);
   const paidFines = (fines ?? []).filter((f) => toCents(f.paid) > 0).length;
 
@@ -85,6 +86,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
         <div className="rounded-2xl border bg-card px-4 py-3">
           <p className="text-sm text-muted-foreground">Fines if absent</p>
           <p className="font-bold whitespace-nowrap tabular-nums">{formatPeso(officerRate)} <span className="text-sm font-normal text-muted-foreground">officer</span> · {formatPeso(memberRate)} <span className="text-sm font-normal text-muted-foreground">member</span></p>
+          {event.require_time_out && event.half_fine_no_time_out && <p className="text-xs text-muted-foreground">Half if Time Out is missing</p>}
         </div>
       </section>
 

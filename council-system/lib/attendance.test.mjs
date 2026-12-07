@@ -1,7 +1,7 @@
 // Run: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { detectColumns, isPresent, matchScans, parseScanTime } from "./attendance.ts";
+import { detectColumns, fineCents, isPresent, matchScans, noTimeOut, parseScanTime } from "./attendance.ts";
 
 test("parses export time formats as Asia/Manila", () => {
   assert.equal(parseScanTime("2026-12-05 07:52", "2026-12-05"), "2026-12-04T23:52:00.000Z");
@@ -50,4 +50,19 @@ test("present needs Time In, and Time Out when required", () => {
   assert.equal(isPresent({ time_in: "x", time_out: null }, false), true);
   assert.equal(isPresent({ time_in: "x", time_out: null }, true), false);
   assert.equal(isPresent(undefined, false), false);
+});
+
+test("half fine for a missing Time Out only when the event asks for it", () => {
+  const both = { time_in: "x", time_out: "y" };
+  const inOnly = { time_in: "x", time_out: null };
+  const half = { require_time_out: true, half_fine_no_time_out: true };
+  const full = { require_time_out: true, half_fine_no_time_out: false };
+  assert.equal(fineCents(both, half, 5000), 0);
+  assert.equal(fineCents(undefined, half, 5000), 5000); // absent: full fine
+  assert.equal(fineCents(inOnly, half, 5000), 2500); // no Time Out: half
+  assert.equal(fineCents(inOnly, half, 2525), 1263); // rounds like SQL round(12.625, 2)
+  assert.equal(fineCents(inOnly, full, 5000), 5000); // setting off: counts as absent
+  assert.equal(fineCents(inOnly, { require_time_out: false, half_fine_no_time_out: true }, 5000), 0); // Time Out not required
+  assert.equal(noTimeOut(inOnly, true), true);
+  assert.equal(noTimeOut(undefined, true), false);
 });

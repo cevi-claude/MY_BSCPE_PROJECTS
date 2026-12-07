@@ -63,7 +63,7 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
                 <span className="block truncate font-semibold">{p.full_name}</span>
                 <span className="block truncate text-sm text-muted-foreground">{[p.id_number, p.detail].filter(Boolean).join(" · ")}</span>
               </span>
-              {p.partial && !checked.has(p.id) && <span className="text-xs text-muted-foreground">Time In only</span>}
+              {p.partial && !checked.has(p.id) && <span className="text-xs text-muted-foreground">No Time Out</span>}
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${checked.has(p.id) ? "bg-paid-soft text-paid" : "bg-owed-soft text-owed"}`}>
                 {checked.has(p.id) ? "Present" : "Absent"}
               </span>

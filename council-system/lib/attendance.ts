@@ -4,6 +4,21 @@
 export const isPresent = (a: { time_in: string | null; time_out: string | null } | undefined, requireTimeOut: boolean) =>
   !!a?.time_in && (!requireTimeOut || !!a.time_out);
 
+// Has a Time In but is missing the Time Out the event requires.
+export const noTimeOut = (a: { time_in: string | null; time_out: string | null } | undefined, requireTimeOut: boolean) =>
+  !!a?.time_in && !isPresent(a, requireTimeOut);
+
+// Fine in cents for one person. Same rule as generate_event_fines() in SQL: absent → full rate;
+// no Time Out → half the rate (rounded to the centavo) if the event says so, else full; present → 0.
+export function fineCents(
+  a: { time_in: string | null; time_out: string | null } | undefined,
+  ev: { require_time_out: boolean; half_fine_no_time_out: boolean },
+  rateCents: number,
+) {
+  if (isPresent(a, ev.require_time_out)) return 0;
+  return noTimeOut(a, ev.require_time_out) && ev.half_fine_no_time_out ? Math.round(rateCents / 2) : rateCents;
+}
+
 // Spec: lowercase, trimmed, collapsed spaces.
 export const normName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 

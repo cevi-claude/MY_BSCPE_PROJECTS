@@ -16,12 +16,13 @@ export type EventFields = {
   officer_fine: number;
   member_fine: number;
   require_time_out: boolean;
+  half_fine_no_time_out: boolean;
 };
 
 // Create (no event; defaults from org settings) or edit.
 export function EventForm({ event, defaults }: { event?: EventFields; defaults: { officer_fine: number; member_fine: number; date: string } }) {
   const [state, action, pending] = useActionState(saveEvent, null);
-  const v = event ?? { ...defaults, name: "", venue: "", description: "", require_time_out: false };
+  const v = event ?? { ...defaults, name: "", venue: "", description: "", require_time_out: false, half_fine_no_time_out: false };
 
   return (
     <form action={action} className="grid gap-3">
@@ -54,10 +55,16 @@ export function EventForm({ event, defaults }: { event?: EventFields; defaults: 
           <Input id="member_fine" name="member_fine" type="number" min="0" step="0.01" defaultValue={Number(v.member_fine).toFixed(2)} required />
         </div>
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="require_time_out" defaultChecked={v.require_time_out} />
-        Time Out required (no Time Out counts as absent)
-      </label>
+      <fieldset className="grid gap-2 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="require_time_out" defaultChecked={v.require_time_out} className="size-4" />
+          Time Out required
+        </label>
+        <label className="flex items-center gap-2 pl-6">
+          <input type="checkbox" name="half_fine_no_time_out" defaultChecked={v.half_fine_no_time_out} className="size-4" />
+          Half fine if Time Out is missing (otherwise it counts as absent)
+        </label>
+      </fieldset>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : event ? "Save" : "Create event"}</Button>
         <FormStatus state={state} />

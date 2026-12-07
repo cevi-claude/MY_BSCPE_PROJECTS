@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
-import { isPresent } from "@/lib/attendance";
+import { isPresent, noTimeOut } from "@/lib/attendance";
 import { formatDate, formatPeso, toCents } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { ExportButtons } from "@/components/reports/export-buttons";
@@ -19,7 +19,7 @@ export default async function AttendanceReportPage({ params }: PageProps<"/repor
   const supabase = await createClient();
 
   const [{ data: event }, { data: members }, { data: terms }, { data: attendance }, { data: fines }] = await Promise.all([
-    supabase.from("events").select("id, name, date, venue, require_time_out, semester_id, officer_fine, member_fine").eq("id", id).maybeSingle(),
+    supabase.from("events").select("id, name, date, venue, require_time_out, half_fine_no_time_out, semester_id, officer_fine, member_fine").eq("id", id).maybeSingle(),
     supabase.from("members").select("id, id_number, full_name, section").eq("active", true).order("full_name"),
     supabase.from("officer_terms").select("member_id, position, semester_id"),
     supabase.from("attendance").select("member_id, time_in, time_out, source").eq("event_id", id),
@@ -41,13 +41,18 @@ export default async function AttendanceReportPage({ params }: PageProps<"/repor
         time_in: a?.time_in ?? null,
         time_out: a?.time_out ?? null,
         present: isPresent(a, event.require_time_out),
+        noOut: noTimeOut(a, event.require_time_out),
         fine: fine.get(m.id) ?? 0,
       };
     })
     .sort((a, b) => (a.role ? rank(a.role) : 1000) - (b.role ? rank(b.role) : 1000) || a.full_name.localeCompare(b.full_name));
   const officers = rows.filter((r) => r.role);
   const regulars = rows.filter((r) => !r.role);
-  const count = (list: typeof rows) => `${list.filter((r) => r.present).length} present, ${list.filter((r) => !r.present).length} absent`;
+  const status = (r: (typeof rows)[number]) => (r.present ? "Present" : r.noOut ? "No Time Out" : "Absent");
+  const count = (list: typeof rows) => {
+    const noOut = list.filter((r) => r.noOut).length;
+    return `${list.filter((r) => r.present).length} present, ${noOut ? `${noOut} no Time Out, ` : ""}${list.filter((r) => !r.present && !r.noOut).length} absent`;
+  };
   const totalFines = rows.reduce((s, r) => s + r.fine, 0);
 
   const table = (list: typeof rows, detail: (r: (typeof rows)[number]) => string | null) => (
@@ -63,7 +68,7 @@ export default async function AttendanceReportPage({ params }: PageProps<"/repor
             <td>{detail(r)}</td>
             <td>{time(r.time_in)}</td>
             <td>{time(r.time_out)}</td>
-            <td className={r.present ? "" : "font-semibold text-red-700"}>{r.present ? "Present" : "Absent"}</td>
+            <td className={r.present ? "" : "font-semibold text-red-700"}>{status(r)}</td>
             <td className="text-right tabular-nums">{r.fine ? formatPeso(r.fine) : ""}</td>
           </tr>
         ))}
@@ -80,7 +85,7 @@ export default async function AttendanceReportPage({ params }: PageProps<"/repor
           <ExportButtons
             filename={`${org.short_name} attendance ${event.name} ${event.date}`}
             columns={["Name", "ID Number", "Role", "Section", "Time In", "Time Out", "Status", "Fine (PHP)"]}
-            rows={rows.map((r) => [r.full_name, r.id_number, r.role ?? "Member", r.section, time(r.time_in), time(r.time_out), r.present ? "Present" : "Absent", r.fine / 100])}
+            rows={rows.map((r) => [r.full_name, r.id_number, r.role ?? "Member", r.section, time(r.time_in), time(r.time_out), status(r), r.fine / 100])}
           />
           <PrintButton />
         </div>
@@ -89,7 +94,7 @@ export default async function AttendanceReportPage({ params }: PageProps<"/repor
       <Letterhead
         org={org}
         title={`Attendance Report · ${event.name}`}
-        subtitle={`${formatDate(event.date)}${event.venue ? ` · ${event.venue}` : ""}${event.require_time_out ? " · Time Out required" : ""}`}
+        subtitle={`${formatDate(event.date)}${event.venue ? ` · ${event.venue}` : ""}${event.require_time_out ? ` · Time Out required${event.half_fine_no_time_out ? ", half fine if missing" : ""}` : ""}`}
       />
 
       <p className="text-center text-xs">
