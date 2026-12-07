@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, CalendarDays, HandCoins, Megaphone, Plus, 
 import { isStaff, requireOrg } from "@/lib/auth";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
+import { clockLabel } from "@/lib/attendance";
 import { createClient } from "@/lib/supabase/server";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Chip, DateTile, Hero, IconTile, Initials, List, QuickActions, Row, Section, Stat } from "@/components/dashboard/parts";
@@ -25,7 +26,7 @@ const firstName = (full: string) => {
 };
 
 export default async function DashboardPage() {
-  const { fullName, role, memberId, semester } = await requireOrg();
+  const { fullName, role, memberId, semester, user } = await requireOrg();
   const staff = isStaff(role);
   const supabase = await createClient();
   const today = todayManila();
@@ -38,9 +39,9 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     supabase.rpc("finance_summary", { p_semester: semester?.id ?? null }),
     supabase.rpc("finance_summary"),
-    memberId ? supabase.from("obligation_balances").select("id, type, description, remaining, due_date").eq("member_id", memberId).gt("remaining", 0) : none,
+    memberId ? supabase.from("obligation_balances").select("id, type, description, remaining, due_date, event_id").eq("member_id", memberId).gt("remaining", 0) : none,
     supabase.from("events").select("id", { count: "exact", head: true }).eq("semester_id", semester?.id ?? NO_SEMESTER),
-    supabase.from("events").select("id, name, date, venue, require_time_out").gte("date", today).order("date").limit(3),
+    supabase.from("events").select("id, name, date, venue, require_time_out, late_after, late_fine").gte("date", today).order("date").limit(3),
     staff ? supabase.from("payments").select("id, amount, paid_at, type, description, member_id").order("paid_at", { ascending: false }).limit(5) : none,
     staff ? supabase.from("expenses").select("id, amount, date, description").order("date", { ascending: false }).limit(5) : none,
     staff ? supabase.from("reminders").select("id, platform, caption, due_date, event:events(name)").eq("status", "pending").lte("due_date", today).order("due_date").limit(3) : none,
@@ -69,7 +70,13 @@ export default async function DashboardPage() {
     <Section title="Coming up">
       <List empty="No upcoming events.">
         {(upcoming ?? []).map((e) => (
-          <Row key={e.id} icon={<DateTile date={e.date} />} title={e.name} sub={[e.venue, e.require_time_out && "Time Out required"].filter(Boolean).join(" · ") || formatDate(e.date)} />
+          <Row
+            key={e.id}
+            icon={<DateTile date={e.date} />}
+            title={e.name}
+            sub={[e.venue, e.late_after && toCents(e.late_fine) > 0 && `${formatPeso(toCents(e.late_fine))} if late`, e.require_time_out && "Time Out required"].filter(Boolean).join(" · ") || formatDate(e.date)}
+            end={e.late_after && <Chip tone="brand">By {clockLabel(e.late_after)}</Chip>}
+          />
         ))}
       </List>
     </Section>
@@ -79,7 +86,9 @@ export default async function DashboardPage() {
     <Section title="Announcements" href="/announcements">
       <List empty="No announcements yet.">
         {(news ?? []).map((n) => (
-          <Row key={n.id} icon={<IconTile icon={Megaphone} />} title={n.title} sub={n.body} />
+          <Link key={n.id} href={staff ? `/announcements/${n.id}` : `/announcements#${n.id}`} className="block hover:bg-surface">
+            <Row icon={<IconTile icon={Megaphone} />} title={n.title} sub={n.body} />
+          </Link>
         ))}
       </List>
     </Section>
@@ -97,21 +106,24 @@ export default async function DashboardPage() {
             <Hero tone="paid" label="Your balance" cents={0} note="All paid. Thank you!" />
           )
         ) : (
-          <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">
-            Your account isn&apos;t linked to the member roster yet, so your balance can&apos;t be shown. Ask an officer to add your email to your member entry.
+          <p className="rounded-2xl border bg-brand-soft p-4 text-sm">
+            We can&apos;t show your balance yet. Ask an officer to link {user.email ? <b className="break-all">{user.email}</b> : "your email"} to your name in the member list.
           </p>
         )}
         {!!mine?.length && (
           <List>
-            {mine.map((o) => (
-              <Row
-                key={o.id}
-                icon={<IconTile icon={HandCoins} tone="owed" />}
-                title={TYPE_LABEL[o.type] ?? o.type}
-                sub={[o.description, o.due_date && `Due ${formatDate(o.due_date)}`].filter(Boolean).join(" · ")}
-                end={<Chip tone="owed">{formatPeso(toCents(o.remaining))}</Chip>}
-              />
-            ))}
+            {mine.map((o) => {
+              const i = o.event_id ? (o.description ?? "").indexOf(": ") : -1;
+              return (
+                <Row
+                  key={o.id}
+                  icon={<IconTile icon={HandCoins} tone="owed" />}
+                  title={i > 0 ? o.description.slice(i + 2) : TYPE_LABEL[o.type] ?? o.type}
+                  sub={[i > 0 ? `Fine · ${o.description.slice(0, i)}` : o.description, o.due_date && `Due ${formatDate(o.due_date)}`].filter(Boolean).join(" · ")}
+                  end={<Chip tone="owed">{formatPeso(toCents(o.remaining))}</Chip>}
+                />
+              );
+            })}
           </List>
         )}
         <div className="grid gap-5 md:grid-cols-2">

@@ -13,8 +13,8 @@ export function Hero({ label, cents, note, tone = "brand", children }: {
 }) {
   const bg = {
     brand: "linear-gradient(135deg, var(--primary), var(--brand-deep))",
-    owed: "linear-gradient(135deg, #c53328, #d94a36)",
-    paid: "linear-gradient(135deg, #0f8a5b, #0c7a50)",
+    owed: "linear-gradient(135deg, var(--owed), #a52a21)", // white text stays above 5:1
+    paid: "linear-gradient(135deg, var(--paid), #08603f)",
   }[tone];
   return (
     <section
@@ -22,11 +22,11 @@ export function Hero({ label, cents, note, tone = "brand", children }: {
       className={`relative overflow-hidden rounded-3xl p-5 ${tone === "brand" ? "text-primary-foreground" : "text-white"}`}
     >
       <span aria-hidden className="absolute -top-16 -right-12 size-48 rounded-full bg-current opacity-10" />
-      <p className="text-sm opacity-85">{label}</p>
+      <p className="text-sm font-medium">{label}</p>
       <p className="text-[clamp(2.1rem,9vw,2.75rem)] leading-tight font-extrabold tracking-tight whitespace-nowrap tabular-nums">
         {formatPeso(cents)}
       </p>
-      {note && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-current/15 px-3 py-1 text-sm">{note}</p>}
+      {note && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-current/40 px-3 py-1 text-sm">{note}</p>}
       {children}
     </section>
   );

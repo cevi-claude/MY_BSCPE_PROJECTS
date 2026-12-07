@@ -47,11 +47,11 @@ export default async function AnnouncementsPage() {
             </>
           );
           return staff ? (
-            <Link key={a.id} href={`/announcements/${a.id}`} className="block rounded-2xl border bg-card p-4 hover:border-primary">
+            <Link key={a.id} id={a.id} href={`/announcements/${a.id}`} className="block scroll-mt-20 rounded-2xl border bg-card p-4 hover:border-primary">
               {body}
             </Link>
           ) : (
-            <article key={a.id} className="rounded-2xl border bg-card p-4">{body}</article>
+            <article key={a.id} id={a.id} className="scroll-mt-20 rounded-2xl border bg-card p-4 target:border-primary target:ring-2 target:ring-primary/20">{body}</article>
           );
         })}
         {!items?.length && <p className="rounded-2xl border bg-card px-4 py-5 text-center text-sm text-muted-foreground">No announcements yet.</p>}
