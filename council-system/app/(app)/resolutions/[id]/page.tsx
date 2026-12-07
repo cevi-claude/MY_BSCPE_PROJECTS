@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isStaff, requireOrg } from "@/lib/auth";
 import { resolutionNo, toSignatories } from "@/lib/resolutions";
@@ -7,6 +6,9 @@ import { PrintButton } from "@/components/reports/print-button";
 import { ResolutionDocument } from "@/components/resolutions/resolution-document";
 import { ResolutionEditor } from "@/components/resolutions/resolution-editor";
 import { ActionButton } from "@/components/ui/action-button";
+import { Chip } from "@/components/dashboard/parts";
+import { PageHeader, Panel } from "@/components/ui/page";
+import { Pencil } from "lucide-react";
 import { deleteResolution, setResolutionStatus } from "../actions";
 
 export const instant = false;
@@ -31,16 +33,16 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
   const staff = isStaff(role);
   const draft = r.status === "draft";
 
+  const tone = { approved: "paid", draft: "brand", archived: "owed" } as const;
+
   return (
-    <div className="grid max-w-5xl gap-6">
-      <div className="grid gap-3 print:hidden">
-        <Link href="/resolutions" className="text-sm text-muted-foreground hover:underline">← Resolutions</Link>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">{resolutionNo(r.number, r.series_year)}</h1>
-            <p className="text-sm capitalize text-muted-foreground">{r.status}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="mx-auto grid max-w-4xl gap-5">
+      <PageHeader
+        back={{ href: "/resolutions", label: "Resolutions" }}
+        title={resolutionNo(r.number, r.series_year)}
+        sub={<Chip tone={tone[r.status as keyof typeof tone] ?? "brand"}><span className="capitalize">{r.status}</span></Chip>}
+        actions={
+          <>
             {staff && draft && (
               <ActionButton action={setResolutionStatus.bind(null, r.id, "approved")} confirmText="Mark this resolution approved? It becomes read-only and visible to members.">
                 Approve
@@ -57,30 +59,27 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
               </ActionButton>
             )}
             <PrintButton />
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {staff && draft && (
-        <details open className="rounded-lg border p-4 print:hidden">
-          <summary className="cursor-pointer text-sm font-medium">Edit (save to update the document below)</summary>
-          <div className="pt-4">
-            <ResolutionEditor
-              id={r.id}
-              initial={{
-                title: r.title,
-                whereas: r.whereas.length ? r.whereas : [""],
-                resolved: r.resolved.length ? r.resolved : [""],
-                approved_date: r.approved_date,
-                place: r.place,
-                signatories: r.signatories,
-              }}
-            />
-          </div>
-        </details>
+        <Panel label="Edit draft" icon={Pencil} variant="soft" open>
+          <ResolutionEditor
+            id={r.id}
+            initial={{
+              title: r.title,
+              whereas: r.whereas.length ? r.whereas : [""],
+              resolved: r.resolved.length ? r.resolved : [""],
+              approved_date: r.approved_date,
+              place: r.place,
+              signatories: r.signatories,
+            }}
+          />
+        </Panel>
       )}
 
-      <div className="rounded-lg bg-muted p-4 print:bg-transparent print:p-0">
+      <div className="rounded-2xl bg-surface p-3 sm:p-6 print:bg-transparent print:p-0">
         <ResolutionDocument org={org} r={r} />
       </div>
 

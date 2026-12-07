@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { formatDate, formatPeso, toCents } from "@/lib/format";
@@ -6,6 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { ChargeForm } from "@/components/finance/charge-form";
 import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards";
 import { MemberForm, type MemberFields } from "@/components/members/member-form";
+import { Chip, Hero, IconTile, Initials, List, Row, Section } from "@/components/dashboard/parts";
+import { PageHeader, Panel } from "@/components/ui/page";
+import { HandHeart, Pencil, Plus } from "lucide-react";
 
 export const instant = false;
 
@@ -27,56 +29,61 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
   const rows = (balances ?? []) as BalanceRow[];
   const balance = rows.reduce((s, r) => s + toCents(r.remaining), 0);
 
+  const owed = rows.length ? balance : null;
+  const termList = (terms ?? []) as unknown as Term[];
+
   return (
-    <div className="grid max-w-4xl gap-6">
-      <div>
-        <Link href="/members" className="text-sm text-muted-foreground hover:underline">← Members</Link>
-        <h1 className="text-2xl font-semibold">{member.full_name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {[member.id_number, member.section, member.year_level].filter(Boolean).join(" · ")}
-          {!member.active && " · Inactive"}
-        </p>
-        {((terms ?? []) as unknown as Term[]).map((t) => (
-          <p key={t.semester?.name} className="text-sm">
-            {t.position}, {t.semester?.name}
-            {t.semester?.is_active && " (current)"}
-          </p>
-        ))}
-      </div>
-
-      <section className="grid gap-2">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-semibold">Ledger</h2>
-          <p className={balance > 0 ? "font-bold text-owed" : "font-bold text-paid"}>
-            {balance > 0 ? `Owes ${formatPeso(balance)}` : "Fully paid"}
-          </p>
+    <div className="mx-auto grid max-w-4xl gap-5">
+      <PageHeader
+        back={{ href: "/members", label: "Members" }}
+        title={<span className="flex items-center gap-3"><Initials name={member.full_name} /><span className="min-w-0">{member.full_name}</span></span>}
+        sub={[member.id_number, member.section, member.year_level, member.email].filter(Boolean).join(" · ")}
+      />
+      {(!member.active || termList.length > 0) && (
+        <div className="flex flex-wrap gap-1.5">
+          {!member.active && <Chip tone="owed">Inactive</Chip>}
+          {termList.map((t) => (
+            <Chip key={t.semester?.name} tone="brand">
+              {t.position} · {t.semester?.name}{t.semester?.is_active ? " (current)" : ""}
+            </Chip>
+          ))}
         </div>
+      )}
+
+      {owed !== null && (
+        owed > 0
+          ? <Hero tone="owed" label="Owes" cents={owed} note={`${rows.filter((r) => toCents(r.remaining) > 0).length} unpaid item(s)`} />
+          : <Hero tone="paid" label="Balance" cents={0} note="Fully paid" />
+      )}
+
+      <Section title="Ledger">
         <ChargeCards rows={rows} canPay canDelete={role === "admin"} />
-        {!!contributions?.length && (
-          <ul className="text-sm text-muted-foreground">
+      </Section>
+
+      {!!contributions?.length && (
+        <Section title="Contributions">
+          <List>
             {contributions.map((c) => (
-              <li key={c.id}>
-                Contribution {formatPeso(toCents(c.amount))} on {formatDate(c.paid_at)}
-                {c.description && ` · ${c.description}`}
-              </li>
+              <Row
+                key={c.id}
+                icon={<IconTile icon={HandHeart} tone="paid" />}
+                title={c.description || "Contribution"}
+                sub={formatDate(c.paid_at)}
+                end={<span className="font-bold whitespace-nowrap text-paid tabular-nums">+{formatPeso(toCents(c.amount))}</span>}
+              />
             ))}
-          </ul>
-        )}
-      </section>
+          </List>
+        </Section>
+      )}
 
-      <details className="rounded-lg border p-4">
-        <summary className="cursor-pointer text-sm font-medium">Charge this member</summary>
-        <div className="pt-4">
+      <div className="grid gap-3 md:grid-cols-2">
+        <Panel label="Charge this member" icon={Plus}>
           <ChargeForm memberId={member.id} />
-        </div>
-      </details>
-
-      <details className="rounded-lg border p-4">
-        <summary className="cursor-pointer text-sm font-medium">Edit details</summary>
-        <div className="pt-4">
+        </Panel>
+        <Panel label="Edit details" icon={Pencil} variant="soft">
           <MemberForm member={member as MemberFields} />
-        </div>
-      </details>
+        </Panel>
+      </div>
     </div>
   );
 }

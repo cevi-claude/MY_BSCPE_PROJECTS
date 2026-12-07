@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MemberForm } from "@/components/members/member-form";
 import { MemberTable } from "@/components/members/member-table";
 import { ExportButtons } from "@/components/reports/export-buttons";
-import { buttonVariants } from "@/components/ui/button";
+import { LinkButton, PageHeader, Panel } from "@/components/ui/page";
+import { Upload, UserPlus } from "lucide-react";
 
 export const instant = false;
 
@@ -17,26 +17,24 @@ export default async function MembersPage() {
     .order("full_name");
 
   return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Members</h1>
-        <div className="flex gap-1.5">
-          <ExportButtons
-            filename={`${org.short_name} roster`}
-            columns={["ID Number", "Name", "Section", "Year Level", "Email", "Status"]}
-            rows={(members ?? []).map((m) => [m.id_number, m.full_name, m.section, m.year_level, m.email, m.active ? "Active" : "Inactive"])}
-          />
-          <Link href="/members/import" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            Import CSV
-          </Link>
-        </div>
-      </div>
-      <details className="rounded-lg border p-4">
-        <summary className="cursor-pointer text-sm font-medium">Add a member</summary>
-        <div className="pt-4">
-          <MemberForm />
-        </div>
-      </details>
+    <div className="mx-auto grid max-w-4xl gap-5">
+      <PageHeader
+        title="Members"
+        sub="The roster. Add a member's email so they can sign in and see their own balance."
+        actions={
+          <>
+            <ExportButtons
+              filename={`${org.short_name} roster`}
+              columns={["ID Number", "Name", "Section", "Year Level", "Email", "Status"]}
+              rows={(members ?? []).map((m) => [m.id_number, m.full_name, m.section, m.year_level, m.email, m.active ? "Active" : "Inactive"])}
+            />
+            <LinkButton href="/members/import" icon={Upload}>Import CSV</LinkButton>
+          </>
+        }
+      />
+      <Panel label="Add a member" icon={UserPlus}>
+        <MemberForm />
+      </Panel>
       <MemberTable members={members ?? []} />
     </div>
   );

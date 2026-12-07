@@ -2,7 +2,9 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { AssignForm } from "@/components/officers/assign-form";
-import { Button } from "@/components/ui/button";
+import { Chip, Initials, List, Row } from "@/components/dashboard/parts";
+import { PageHeader, Panel } from "@/components/ui/page";
+import { UserPlus } from "lucide-react";
 import { removeOfficer } from "./actions";
 
 export const instant = false;
@@ -28,15 +30,15 @@ export default async function OfficersPage({ searchParams }: PageProps<"/officer
   const isAdmin = role === "admin";
 
   return (
-    <div className="grid max-w-3xl gap-5">
-      <h1 className="text-2xl font-semibold">Officers</h1>
-      <nav className="flex flex-wrap gap-2" aria-label="Semester">
+    <div className="mx-auto grid max-w-3xl gap-5">
+      <PageHeader title="Officers" sub="Who holds each position, per semester. Officers get the officer pages automatically." />
+      <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label="Semester">
         {(semesters ?? []).map((s) => (
           <Link
             key={s.id}
             href={`/officers?semester=${s.id}`}
             aria-current={s.id === semester.id ? "page" : undefined}
-            className="rounded-full border px-3 py-1 text-sm aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+            className="min-h-10 flex-none content-center rounded-full border bg-card px-4 text-sm font-semibold whitespace-nowrap aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
           >
             {s.name}
             {s.is_active && " · active"}
@@ -45,27 +47,30 @@ export default async function OfficersPage({ searchParams }: PageProps<"/officer
       </nav>
 
       {isAdmin && (
-        <div className="rounded-lg border p-4">
+        <Panel label="Assign an officer" icon={UserPlus}>
           <AssignForm semesterId={semester.id} positions={org.officer_positions} members={members ?? []} />
-        </div>
+        </Panel>
       )}
 
-      <ul className="divide-y rounded-lg border">
+      <List empty={`No officers assigned for ${semester.name} yet.`}>
         {sorted.map((t) => (
-          <li key={t.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
-            <div>
-              <p className="text-sm text-muted-foreground">{t.position}</p>
-              <Link href={`/members/${t.member?.id}`} className="font-medium hover:underline">{t.member?.full_name}</Link>
-            </div>
-            {isAdmin && (
-              <form action={removeOfficer.bind(null, t.id)}>
-                <Button type="submit" variant="ghost" size="sm">Remove</Button>
-              </form>
-            )}
-          </li>
+          <Row
+            key={t.id}
+            icon={<Initials name={t.member?.full_name ?? "?"} />}
+            title={<Link href={`/members/${t.member?.id}`} className="hover:underline">{t.member?.full_name}</Link>}
+            sub={t.position}
+            end={
+              isAdmin ? (
+                <form action={removeOfficer.bind(null, t.id)}>
+                  <button type="submit" className="min-h-9 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-muted">Remove</button>
+                </form>
+              ) : (
+                <Chip tone="brand">{t.position}</Chip>
+              )
+            }
+          />
         ))}
-        {sorted.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted-foreground">No officers assigned for {semester.name}.</li>}
-      </ul>
+      </List>
     </div>
   );
 }

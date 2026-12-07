@@ -3,6 +3,9 @@ import { isStaff, requireOrg } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { AnnouncementForm } from "@/components/announcements/announcement-form";
+import { Chip, IconTile } from "@/components/dashboard/parts";
+import { PageHeader, Panel } from "@/components/ui/page";
+import { Megaphone, Plus } from "lucide-react";
 
 export const instant = false;
 
@@ -17,39 +20,42 @@ export default async function AnnouncementsPage() {
   ]);
 
   return (
-    <div className="grid max-w-4xl gap-5">
-      <h1 className="text-2xl font-semibold">Announcements</h1>
+    <div className="mx-auto grid max-w-3xl gap-5">
+      <PageHeader title="Announcements" sub={staff ? "Drafts are only visible to officers." : `News from ${org.short_name}.`} />
       {staff && (
-        <details className="rounded-lg border p-4">
-          <summary className="cursor-pointer text-sm font-medium">New announcement</summary>
-          <div className="pt-4">
-            <AnnouncementForm events={events ?? []} orgShort={org.short_name} />
-          </div>
-        </details>
+        <Panel label="New announcement" icon={Plus}>
+          <AnnouncementForm events={events ?? []} orgShort={org.short_name} />
+        </Panel>
       )}
-      <ul className="grid gap-3">
+      <div className="grid gap-3">
         {(items ?? []).map((a) => {
           const ev = a.event as unknown as { name: string; date: string } | null;
-          return (
-            <li key={a.id} className="rounded-lg border p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                {staff ? (
-                  <Link href={`/announcements/${a.id}`} className="font-medium hover:underline">{a.title}</Link>
-                ) : (
-                  <p className="font-medium">{a.title}</p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  {staff && (a.status === "draft" ? "Draft · " : "Published · ")}
-                  {formatDate(a.created_at)}
-                </p>
+          const body = (
+            <>
+              <div className="flex items-start gap-3">
+                <IconTile icon={Megaphone} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] leading-snug font-bold">{a.title}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {formatDate(a.created_at)}
+                    {ev && ` · ${ev.name}, ${formatDate(ev.date)}`}
+                  </p>
+                </div>
+                {staff && <Chip tone={a.status === "draft" ? "brand" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
               </div>
-              {ev && <p className="text-sm text-muted-foreground">{ev.name} · {formatDate(ev.date)}</p>}
-              {a.body && <p className={`mt-1 whitespace-pre-line text-sm ${staff ? "line-clamp-2" : ""}`}>{a.body}</p>}
-            </li>
+              {a.body && <p className={`mt-3 text-sm whitespace-pre-line ${staff ? "line-clamp-2" : ""}`}>{a.body}</p>}
+            </>
+          );
+          return staff ? (
+            <Link key={a.id} href={`/announcements/${a.id}`} className="block rounded-2xl border bg-card p-4 hover:border-primary">
+              {body}
+            </Link>
+          ) : (
+            <article key={a.id} className="rounded-2xl border bg-card p-4">{body}</article>
           );
         })}
-        {!items?.length && <li className="rounded-lg border px-4 py-6 text-center text-sm text-muted-foreground">No announcements yet.</li>}
-      </ul>
+        {!items?.length && <p className="rounded-2xl border bg-card px-4 py-5 text-center text-sm text-muted-foreground">No announcements yet.</p>}
+      </div>
     </div>
   );
 }

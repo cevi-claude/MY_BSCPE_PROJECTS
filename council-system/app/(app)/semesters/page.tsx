@@ -2,7 +2,9 @@ import { requireRole } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { SemesterForm } from "@/components/semesters/semester-form";
-import { Button } from "@/components/ui/button";
+import { Chip, IconTile, List, Row } from "@/components/dashboard/parts";
+import { PageHeader, Panel } from "@/components/ui/page";
+import { CalendarClock, Plus } from "lucide-react";
 import { setActiveSemester } from "./actions";
 
 export const instant = false;
@@ -17,40 +19,32 @@ export default async function SemestersPage() {
   const isAdmin = role === "admin";
 
   return (
-    <div className="grid max-w-3xl gap-5">
-      <div>
-        <h1 className="text-2xl font-semibold">Semesters</h1>
-        <p className="text-sm text-muted-foreground">
-          The active semester is used for new records, and decides who counts as an officer.
-        </p>
-      </div>
+    <div className="mx-auto grid max-w-3xl gap-5">
+      <PageHeader title="Semesters" sub="The active semester is used for new records, and decides who counts as an officer." />
       {isAdmin && (
-        <div className="rounded-lg border p-4">
+        <Panel label="Add a semester" icon={Plus}>
           <SemesterForm />
-        </div>
+        </Panel>
       )}
-      <ul className="divide-y rounded-lg border">
+      <List empty="No semesters yet.">
         {(semesters ?? []).map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <div>
-              <p className="font-medium">
-                {s.name}
-                {s.is_active && <span className="ml-2 rounded bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">Active</span>}
-              </p>
-              {(s.start_date || s.end_date) && (
-                <p className="text-sm text-muted-foreground">
-                  {s.start_date ? formatDate(s.start_date) : "?"} – {s.end_date ? formatDate(s.end_date) : "?"}
-                </p>
-              )}
-            </div>
-            {isAdmin && !s.is_active && (
-              <form action={setActiveSemester.bind(null, s.id)}>
-                <Button type="submit" variant="outline" size="sm">Make active</Button>
-              </form>
-            )}
-          </li>
+          <Row
+            key={s.id}
+            icon={<IconTile icon={CalendarClock} tone={s.is_active ? "paid" : "brand"} />}
+            title={s.name}
+            sub={s.start_date || s.end_date ? `${s.start_date ? formatDate(s.start_date) : "?"} – ${s.end_date ? formatDate(s.end_date) : "?"}` : undefined}
+            end={
+              s.is_active ? (
+                <Chip tone="paid">Active</Chip>
+              ) : isAdmin ? (
+                <form action={setActiveSemester.bind(null, s.id)}>
+                  <button type="submit" className="min-h-9 rounded-lg border bg-card px-3 text-sm font-semibold whitespace-nowrap">Make active</button>
+                </form>
+              ) : null
+            }
+          />
         ))}
-      </ul>
+      </List>
     </div>
   );
 }

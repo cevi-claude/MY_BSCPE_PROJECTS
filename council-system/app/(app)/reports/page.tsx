@@ -3,6 +3,9 @@ import { requireRole } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { NO_SEMESTER } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
+import { DateTile, IconTile, List, Row, Section } from "@/components/dashboard/parts";
+import { PageHeader } from "@/components/ui/page";
+import { ChevronRight, FileText, Wallet } from "lucide-react";
 
 export const instant = false;
 
@@ -15,37 +18,35 @@ export default async function ReportsPage() {
     .eq("semester_id", semester?.id ?? NO_SEMESTER)
     .order("date", { ascending: false });
 
-  const card = "block rounded-lg border p-4 hover:bg-muted/50";
+  const card = "flex items-start gap-3 rounded-2xl border bg-card p-4 hover:border-primary";
   return (
-    <div className="grid max-w-3xl gap-5">
-      <div>
-        <h1 className="text-2xl font-semibold">Reports</h1>
-        <p className="text-sm text-muted-foreground">Print or save as PDF from any report. Tables export to CSV or Excel.</p>
-      </div>
+    <div className="mx-auto grid max-w-3xl gap-5">
+      <PageHeader title="Reports" sub="Print or save as PDF from any report. Tables export to CSV or Excel." />
       <div className="grid gap-3 sm:grid-cols-2">
         <Link href="/reports/financial" className={card}>
-          <p className="font-medium">Semester financial report</p>
-          <p className="text-sm text-muted-foreground">Income, expenses, events, member summary, signatures.</p>
+          <IconTile icon={FileText} />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-bold">Semester financial report</span>
+            <span className="block text-sm text-muted-foreground">Income, expenses, events, member summary, signatures.</span>
+          </span>
         </Link>
         <Link href="/reports/unpaid" className={card}>
-          <p className="font-medium">Unpaid balances</p>
-          <p className="text-sm text-muted-foreground">Everyone who still owes, by section.</p>
+          <IconTile icon={Wallet} tone="owed" />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-bold">Unpaid balances</span>
+            <span className="block text-sm text-muted-foreground">Everyone who still owes, by section.</span>
+          </span>
         </Link>
       </div>
-      <section className="grid gap-2">
-        <h2 className="font-semibold">Attendance reports · {semester?.name ?? "no active semester"}</h2>
-        <ul className="divide-y rounded-lg border text-sm">
+      <Section title={`Attendance · ${semester?.name ?? "no active semester"}`}>
+        <List empty="No events this semester.">
           {(events ?? []).map((e) => (
-            <li key={e.id}>
-              <Link href={`/reports/attendance/${e.id}`} className="flex justify-between px-4 py-2.5 hover:bg-muted/50">
-                <span>{e.name}</span>
-                <span className="text-muted-foreground">{formatDate(e.date)}</span>
-              </Link>
-            </li>
+            <Link key={e.id} href={`/reports/attendance/${e.id}`} className="block hover:bg-surface">
+              <Row icon={<DateTile date={e.date} />} title={e.name} sub={formatDate(e.date)} end={<ChevronRight className="size-4 text-muted-foreground" aria-hidden />} />
+            </Link>
           ))}
-          {!events?.length && <li className="px-4 py-6 text-center text-muted-foreground">No events this semester.</li>}
-        </ul>
-      </section>
+        </List>
+      </Section>
     </div>
   );
 }

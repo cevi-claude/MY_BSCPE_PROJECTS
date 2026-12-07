@@ -2,6 +2,8 @@ import { requireRole } from "@/lib/auth";
 import { todayManila } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import { ReminderList, type Reminder } from "@/components/reminders/reminder-list";
+import { Section } from "@/components/dashboard/parts";
+import { PageHeader } from "@/components/ui/page";
 
 export const instant = false;
 
@@ -21,23 +23,17 @@ export default async function RemindersPage() {
   const later = list.filter((r) => r.due_date > today);
 
   return (
-    <div className="grid max-w-4xl gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Reminders</h1>
-        <p className="text-sm text-muted-foreground">Copy the caption, post it, then mark it posted. Schedule reminders from an announcement.</p>
-      </div>
-      <section className="grid gap-2">
-        <h2 className="font-semibold">Due now ({due.length})</h2>
+    <div className="mx-auto grid max-w-3xl gap-5">
+      <PageHeader title="Reminders" sub="Copy the caption, post it, then mark it posted. Schedule reminders from an announcement." />
+      <Section title={`Due now (${due.length})`}>
         <ReminderList reminders={due} today={today} />
-      </section>
-      <section className="grid gap-2">
-        <h2 className="font-semibold">Upcoming ({later.length})</h2>
+      </Section>
+      <Section title={`Upcoming (${later.length})`}>
         <ReminderList reminders={later} today={today} />
-      </section>
-      <section className="grid gap-2">
-        <h2 className="font-semibold">Recently done</h2>
+      </Section>
+      <Section title="Recently done">
         <ReminderList reminders={(done ?? []) as unknown as Reminder[]} today={today} />
-      </section>
+      </Section>
     </div>
   );
 }

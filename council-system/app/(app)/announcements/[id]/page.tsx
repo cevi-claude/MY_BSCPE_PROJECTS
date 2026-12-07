@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { todayManila } from "@/lib/form";
@@ -7,6 +6,9 @@ import { AnnouncementForm, type AnnouncementFields } from "@/components/announce
 import { ReminderList, type Reminder } from "@/components/reminders/reminder-list";
 import { ScheduleForm } from "@/components/reminders/schedule-form";
 import { ActionButton } from "@/components/ui/action-button";
+import { Chip, Section } from "@/components/dashboard/parts";
+import { Card, PageHeader, Panel } from "@/components/ui/page";
+import { CalendarPlus } from "lucide-react";
 import { deleteAnnouncement } from "../actions";
 
 export const instant = false;
@@ -28,25 +30,27 @@ export default async function AnnouncementPage({ params }: PageProps<"/announcem
   if (!a) notFound();
 
   return (
-    <div className="grid max-w-5xl gap-6">
-      <div>
-        <Link href="/announcements" className="text-sm text-muted-foreground hover:underline">← Announcements</Link>
-        <h1 className="text-2xl font-semibold">{a.title}</h1>
-      </div>
+    <div className="mx-auto grid max-w-3xl gap-5">
+      <PageHeader
+        back={{ href: "/announcements", label: "Announcements" }}
+        title={a.title}
+        sub={<Chip tone={a.status === "draft" ? "brand" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
+      />
 
-      <AnnouncementForm announcement={a as AnnouncementFields} events={events ?? []} orgShort={org.short_name} />
+      <Card>
+        <AnnouncementForm announcement={a as AnnouncementFields} events={events ?? []} orgShort={org.short_name} />
+      </Card>
 
-      <section className="grid gap-3">
-        <h2 className="font-semibold">Posting reminders</h2>
+      <Section title="Posting reminders">
         {a.event_id ? (
-          <div className="rounded-lg border p-4">
+          <Panel label="Schedule reminders" icon={CalendarPlus} variant="soft">
             <ScheduleForm announcementId={a.id} knownPlatforms={(platforms ?? []).map((p) => p.platform)} />
-          </div>
+          </Panel>
         ) : (
           <p className="text-sm text-muted-foreground">Pick a related event and save to schedule reminders before it.</p>
         )}
         <ReminderList reminders={(reminders ?? []) as unknown as Reminder[]} today={todayManila()} showEvent={false} />
-      </section>
+      </Section>
 
       {role === "admin" && (
         <div>
