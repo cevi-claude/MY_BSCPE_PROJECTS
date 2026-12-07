@@ -64,7 +64,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const fineTotal = (fines ?? []).reduce((s, f) => s + toCents(f.amount), 0);
   const paidFines = (fines ?? []).filter((f) => toCents(f.paid) > 0).length;
   const notYet = event.date > todayManila();
-  const warning = event.fines_generated ? null
+  const warning = event.fines_generated || preview === 0 ? null // nothing to charge, nothing to warn about
     : notYet ? "This event hasn't happened yet."
     : !attendance?.length ? "No attendance recorded yet."
     : null;
