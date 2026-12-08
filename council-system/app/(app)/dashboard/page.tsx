@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, HandCoins, Megaphone, Plus, ScrollText } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, CalendarX, HandCoins, Megaphone, Plus, ScrollText, UserRoundX } from "lucide-react";
 import { canView, isStaff, requireOrg } from "@/lib/auth";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
@@ -27,7 +27,7 @@ const firstName = (full: string) => {
 };
 
 export default async function DashboardPage() {
-  const { fullName, role, memberId, semester, user } = await requireOrg();
+  const { fullName, role, memberId, semester, user, org } = await requireOrg();
   const staff = canView(role); // officer view; advisers too, read-only
   const supabase = await createClient();
   const today = todayManila();
@@ -37,7 +37,7 @@ export default async function DashboardPage() {
   const [
     { data: sem }, { data: all }, { data: mine }, { count: eventCount }, { data: upcoming },
     { data: recentPay }, { data: recentExp }, { data: dueReminders }, { data: news }, { data: week }, { data: owing }, { data: people },
-    { data: auditor }, { count: toCertify }, { data: spent },
+    { data: auditor }, { count: toCertify }, { data: spent }, { data: needFines }, { data: terms },
   ] = await Promise.all([
     supabase.rpc("finance_summary", { p_semester: semester?.id ?? null }),
     supabase.rpc("finance_summary"),
@@ -49,7 +49,7 @@ export default async function DashboardPage() {
     staff ? supabase.from("reminders").select("id, platform, caption, due_date, event:events(name)").eq("status", "pending").lte("due_date", today).order("due_date").limit(3) : none,
     supabase.from("announcements").select("id, title, body").eq("status", "published").order("created_at", { ascending: false }).limit(3),
     staff ? supabase.from("payments").select("amount").gte("paid_at", weekAgo) : none,
-    staff ? supabase.from("obligation_balances").select("id, member_id, type, description, remaining").gt("remaining", 0).order("remaining", { ascending: false }).limit(4) : none,
+    staff ? supabase.from("obligation_balances").select("id, member_id, type, description, remaining").gt("remaining", 0) : none,
     staff ? supabase.from("members").select("id, full_name") : none,
     staff ? supabase.rpc("is_auditor") : none,
     staff
@@ -59,6 +59,9 @@ export default async function DashboardPage() {
     // Students see where council money went (expenses are readable org-wide; totals come from finance_summary).
     staff ? none : supabase.from("expenses").select("id, amount, date, description, certified_at, resolution:resolutions(number, series_year)")
       .eq("semester_id", semester?.id ?? NO_SEMESTER).order("date", { ascending: false }),
+    // Past events this semester that still need fines: the main to-do after an event.
+    staff ? supabase.from("events").select("id, name, date").eq("semester_id", semester?.id ?? NO_SEMESTER).eq("fines_generated", false).lt("date", today).order("date") : none,
+    role === "admin" && semester ? supabase.from("officer_terms").select("position").eq("semester_id", semester.id) : none,
   ]);
 
   const s = (sem ?? EMPTY) as Summary;
@@ -67,6 +70,21 @@ export default async function DashboardPage() {
   const owe = (mine ?? []).reduce((t, o) => t + toCents(o.remaining), 0);
   const unpaid = Object.values(a.unpaid_by_type).reduce((t, v) => t + toCents(v), 0);
   const weekIn = (week ?? []).reduce((t, p) => t + toCents(p.amount), 0);
+
+  // Unpaid grouped by person, biggest first: one row per member, not per charge.
+  const byMember = new Map<string, { cents: number; items: { type: string; description: string | null }[] }>();
+  for (const o of owing ?? []) {
+    const cur = byMember.get(o.member_id) ?? { cents: 0, items: [] };
+    cur.cents += toCents(o.remaining);
+    cur.items.push(o);
+    byMember.set(o.member_id, cur);
+  }
+  const topOwing = [...byMember].sort((x, y) => y[1].cents - x[1].cents).slice(0, 4);
+
+  // Admin only: gaps that stop reports and certification from working.
+  const held = new Set((terms ?? []).map((t) => t.position as string));
+  const vacant = org.officer_positions.filter((p) => !held.has(p));
+  const noAuditor = !org.officer_positions.some((p) => /auditor/i.test(p));
 
   const header = (
     <div>
@@ -79,15 +97,19 @@ export default async function DashboardPage() {
   const events = (
     <Section title="Coming up">
       <List empty="No upcoming events.">
-        {(upcoming ?? []).map((e) => (
-          <Row
-            key={e.id}
-            icon={<DateTile date={e.date} />}
-            title={e.name}
-            sub={[e.venue, e.late_after && toCents(e.late_fine) > 0 && `${formatPeso(toCents(e.late_fine))} if late`, e.require_time_out && "Time Out required"].filter(Boolean).join(" · ") || formatDate(e.date)}
-            end={e.late_after && <Chip tone="brand">By {clockLabel(e.late_after)}</Chip>}
-          />
-        ))}
+        {(upcoming ?? []).map((e) => {
+          const row = (
+            <Row
+              key={e.id}
+              icon={<DateTile date={e.date} />}
+              title={e.name}
+              sub={[e.venue, e.late_after && toCents(e.late_fine) > 0 && `${formatPeso(toCents(e.late_fine))} if late`, e.require_time_out && "Time Out required"].filter(Boolean).join(" · ") || undefined}
+              end={e.late_after && <Chip tone="brand">By {clockLabel(e.late_after)}</Chip>}
+            />
+          );
+          // Students have no event page; officers go straight to check-in.
+          return staff ? <Link key={e.id} href={`/events/${e.id}`} className="block hover:bg-surface">{row}</Link> : row;
+        })}
       </List>
     </Section>
   );
@@ -201,7 +223,7 @@ export default async function DashboardPage() {
 
       {isStaff(role) && <QuickActions
         items={[
-          { href: "/finance#unpaid", label: "Record payment", icon: HandCoins },
+          { href: unpaid > 0 ? "/finance#unpaid" : "/finance", label: "Record payment", icon: HandCoins },
           { href: "/finance?charge=1", label: "Charge", icon: Plus },
           { href: "/events", label: "New event", icon: CalendarDays },
           { href: "/announcements", label: "Announce", icon: Megaphone },
@@ -258,18 +280,41 @@ export default async function DashboardPage() {
           </Section>
         </div>
         <div className="grid content-start gap-5">
+          {role === "admin" && (noAuditor || vacant.length > 0) && (
+            <Section title="Set up">
+              <List>
+                {noAuditor && (
+                  <Link href="/settings" className="block hover:bg-surface">
+                    <Row icon={<IconTile icon={UserRoundX} tone="owed" />} title="No Auditor position" sub="Add one in Settings so expenses can be certified" />
+                  </Link>
+                )}
+                {vacant.length > 0 && (
+                  <Link href="/officers" className="block hover:bg-surface">
+                    <Row icon={<IconTile icon={UserRoundX} tone="owed" />} title={`Not filled: ${vacant.join(", ")}`} sub="Reports print these officers' names for signing" />
+                  </Link>
+                )}
+              </List>
+            </Section>
+          )}
           <Section title="Needs attention" href="/finance" linkLabel="Finance">
-            <List empty="Everyone is paid up. Nice work.">
-              {(owing ?? []).map((o) => (
-                <Link key={o.id} href={`/members/${o.member_id}`} className="block hover:bg-surface">
+            <List empty="Nothing waiting. Everyone is paid up and every past event has its fines.">
+              {[
+              ...(needFines ?? []).map((e) => (
+                <Link key={e.id} href={`/events/${e.id}`} className="block hover:bg-surface">
+                  <Row icon={<IconTile icon={CalendarX} tone="owed" />} title={e.name} sub={`${formatDate(e.date)} · fines not generated yet`} end={<Chip tone="owed">Needs fines</Chip>} />
+                </Link>
+              )),
+              ...topOwing.map(([id, m]) => (
+                <Link key={id} href={`/members/${id}`} className="block hover:bg-surface">
                   <Row
-                    icon={<Initials name={name.get(o.member_id) ?? "?"} />}
-                    title={name.get(o.member_id) ?? "Member"}
-                    sub={[TYPE_LABEL[o.type], o.description].filter(Boolean).join(" · ")}
-                    end={<Chip tone="owed">{formatPeso(toCents(o.remaining))}</Chip>}
+                    icon={<Initials name={name.get(id) ?? "?"} />}
+                    title={name.get(id) ?? "Member"}
+                    sub={m.items.length === 1 ? [TYPE_LABEL[m.items[0]!.type], m.items[0]!.description].filter(Boolean).join(" · ") : `${m.items.length} unpaid items`}
+                    end={<Chip tone="owed">{formatPeso(m.cents)}</Chip>}
                   />
                 </Link>
-              ))}
+              )),
+              ]}
             </List>
           </Section>
           {events}
