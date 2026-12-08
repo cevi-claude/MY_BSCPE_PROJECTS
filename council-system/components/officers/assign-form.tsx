@@ -3,18 +3,22 @@
 import { useActionState } from "react";
 import { assignOfficer } from "@/app/(app)/officers/actions";
 import { Button } from "@/components/ui/button";
+import { FormStatus } from "@/components/ui/form-status";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-const selectClass = "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export function AssignForm({
   semesterId,
   positions,
+  holders,
+  held,
   members,
 }: {
   semesterId: string;
   positions: string[];
+  holders: Record<string, string[]>; // position → who holds it this semester
+  held: Record<string, string>; // member id → their position this semester
   members: { id: string; full_name: string; id_number: string }[];
 }) {
   const [state, action, pending] = useActionState(assignOfficer, null);
@@ -24,28 +28,28 @@ export function AssignForm({
       <div className="grid gap-1.5">
         <Label htmlFor="position">Position</Label>
         {positions.length ? (
-          <select id="position" name="position" required className={selectClass}>
+          <NativeSelect id="position" name="position" required>
             {positions.map((p) => (
-              <option key={p}>{p}</option>
+              <option key={p} value={p}>{holders[p] ? `${p} · ${holders[p].join(", ")}` : p}</option>
             ))}
-          </select>
+          </NativeSelect>
         ) : (
           <Input id="position" name="position" required />
         )}
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="member_id">Member</Label>
-        <select id="member_id" name="member_id" required className={selectClass} defaultValue="">
+        <NativeSelect id="member_id" name="member_id" required defaultValue="">
           <option value="" disabled>Choose a member</option>
           {members.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.full_name} ({m.id_number})
+              {m.full_name} ({m.id_number}){held[m.id] ? ` · ${held[m.id]}` : ""}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <Button type="submit" disabled={pending}>{pending ? "Assigning…" : "Assign"}</Button>
-      {state?.error && <p role="alert" className="text-sm text-destructive sm:col-span-3">{state.error}</p>}
+      {state && <div className="sm:col-span-3"><FormStatus state={state} /></div>}
     </form>
   );
 }

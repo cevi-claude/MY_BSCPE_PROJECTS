@@ -22,10 +22,11 @@ export async function assignOfficer(_: ActionState, fd: FormData): Promise<Actio
   return { ok: "Assigned." };
 }
 
-export async function removeOfficer(id: string) {
+export async function removeOfficer(id: string): Promise<ActionState> {
   await requireRole("admin");
   const supabase = await createClient();
   const { error } = await supabase.from("officer_terms").delete().eq("id", id);
-  if (error) throw new Error(dbError(error));
+  if (error) return { error: dbError(error) };
   refreshAll();
+  return null;
 }

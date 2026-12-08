@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { AssignForm } from "@/components/officers/assign-form";
-import { Chip, Initials, List, Row } from "@/components/dashboard/parts";
+import { Initials, List, Row } from "@/components/dashboard/parts";
+import { ActionButton } from "@/components/ui/action-button";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { UserPlus } from "lucide-react";
 import { removeOfficer } from "./actions";
@@ -28,6 +29,10 @@ export default async function OfficersPage({ searchParams }: PageProps<"/officer
   const rank = (p: string) => (org.officer_positions.indexOf(p) + 1 || 999);
   const sorted = ((terms ?? []) as unknown as Term[]).sort((a, b) => rank(a.position) - rank(b.position));
   const isAdmin = role === "admin";
+  const vacant = org.officer_positions.filter((p) => !sorted.some((t) => t.position === p));
+  const holders = new Map<string, string[]>();
+  for (const t of sorted) holders.set(t.position, [...(holders.get(t.position) ?? []), t.member?.full_name ?? "?"]);
+  const held = Object.fromEntries(sorted.map((t) => [t.member?.id ?? "", t.position]));
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
@@ -38,7 +43,7 @@ export default async function OfficersPage({ searchParams }: PageProps<"/officer
             key={s.id}
             href={`/officers?semester=${s.id}`}
             aria-current={s.id === semester.id ? "page" : undefined}
-            className="min-h-10 flex-none content-center rounded-full border bg-card px-4 text-sm font-semibold whitespace-nowrap aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+            className="min-h-11 flex-none content-center rounded-full border bg-card px-4 text-sm font-semibold whitespace-nowrap aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
           >
             {s.name}
             {s.is_active && " · active"}
@@ -48,7 +53,7 @@ export default async function OfficersPage({ searchParams }: PageProps<"/officer
 
       {isAdmin && (
         <Panel label="Assign an officer" icon={UserPlus}>
-          <AssignForm semesterId={semester.id} positions={org.officer_positions} members={members ?? []} />
+          <AssignForm semesterId={semester.id} positions={org.officer_positions} holders={Object.fromEntries(holders)} held={held} members={members ?? []} />
         </Panel>
       )}
 
@@ -60,17 +65,24 @@ export default async function OfficersPage({ searchParams }: PageProps<"/officer
             title={<Link href={`/members/${t.member?.id}`} className="hover:underline">{t.member?.full_name}</Link>}
             sub={t.position}
             end={
-              isAdmin ? (
-                <form action={removeOfficer.bind(null, t.id)}>
-                  <button type="submit" className="min-h-9 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-muted">Remove</button>
-                </form>
-              ) : (
-                <Chip tone="brand">{t.position}</Chip>
+              isAdmin && (
+                <ActionButton
+                  variant="outline"
+                  action={removeOfficer.bind(null, t.id)}
+                  confirmText={`Remove ${t.member?.full_name ?? "this officer"} as ${t.position}? They lose officer access for ${semester.name}.`}
+                >
+                  Remove
+                </ActionButton>
               )
             }
           />
         ))}
       </List>
+      {vacant.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">Not filled for {semester.name}:</span> {vacant.join(", ")}
+        </p>
+      )}
     </div>
   );
 }
