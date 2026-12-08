@@ -84,7 +84,7 @@ export async function scheduleReminders(_: ActionState, fd: FormData): Promise<A
   return { ok: `Scheduled ${n} reminder${n === 1 ? "" : "s"}${notes ? ` (skipped ${notes})` : ""}.` };
 }
 
-export async function setReminderStatus(id: string, status: "pending" | "posted" | "skipped") {
+export async function setReminderStatus(id: string, status: "pending" | "posted" | "skipped"): Promise<ActionState> {
   const { user } = await requireRole("admin", "officer");
   const supabase = await createClient();
   const posted = status === "posted";
@@ -92,6 +92,23 @@ export async function setReminderStatus(id: string, status: "pending" | "posted"
     .from("reminders")
     .update({ status, posted_by: posted ? user.id : null, posted_at: posted ? new Date().toISOString() : null })
     .eq("id", id);
-  if (error) throw new Error(dbError(error));
+  if (error) return { error: dbError(error) };
   refreshAll();
+  return null; // the row moves to another section; that is the feedback
+}
+
+// Pending reminders whose event already happened: their countdown can never be posted.
+export async function skipMissedReminders(): Promise<ActionState> {
+  await requireRole("admin", "officer");
+  const supabase = await createClient();
+  const { data: missed } = await supabase
+    .from("reminders")
+    .select("id, event:events!inner(date)")
+    .eq("status", "pending")
+    .lt("event.date", todayManila());
+  if (!missed?.length) return { ok: "Nothing to skip." };
+  const { error } = await supabase.from("reminders").update({ status: "skipped" }).in("id", missed.map((r) => r.id));
+  if (error) return { error: dbError(error) };
+  refreshAll();
+  return null;
 }

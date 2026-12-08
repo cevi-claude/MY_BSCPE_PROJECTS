@@ -46,7 +46,7 @@ export default async function DashboardPage() {
     supabase.from("events").select("id, name, date, venue, require_time_out, late_after, late_fine").gte("date", today).order("date").limit(3),
     staff ? supabase.from("payments").select("id, amount, paid_at, type, description, member_id").order("paid_at", { ascending: false }).limit(5) : none,
     staff ? supabase.from("expenses").select("id, amount, date, description").order("date", { ascending: false }).limit(5) : none,
-    staff ? supabase.from("reminders").select("id, platform, caption, due_date, event:events(name)").eq("status", "pending").lte("due_date", today).order("due_date").limit(3) : none,
+    staff ? supabase.from("reminders").select("id, platform, caption, due_date, event:events!inner(name, date)").eq("status", "pending").lte("due_date", today).gte("event.date", today).order("due_date").limit(3) : none,
     supabase.from("announcements").select("id, title, body").eq("status", "published").order("created_at", { ascending: false }).limit(3),
     staff ? supabase.from("payments").select("amount").gte("paid_at", weekAgo) : none,
     staff ? supabase.from("obligation_balances").select("id, member_id, type, description, remaining").gt("remaining", 0) : none,

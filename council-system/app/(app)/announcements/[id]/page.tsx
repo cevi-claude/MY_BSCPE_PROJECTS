@@ -22,7 +22,7 @@ export default async function AnnouncementPage({ params }: PageProps<"/announcem
     supabase.from("events").select("id, name, date, venue").order("date", { ascending: false }).limit(50),
     supabase
       .from("reminders")
-      .select("id, platform, caption, due_date, status, posted_at, event:events(name)")
+      .select("id, announcement_id, platform, caption, due_date, status, posted_at, event:events(name, date), poster:profiles!reminders_posted_by_fkey(full_name, member:members(full_name))")
       .eq("announcement_id", id)
       .order("due_date"),
     supabase.from("reminders").select("platform").limit(200),
