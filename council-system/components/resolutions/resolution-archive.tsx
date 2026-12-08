@@ -17,7 +17,7 @@ export function ResolutionArchive({ rows, staff }: { rows: Row[]; staff: boolean
   const years = [...new Set(rows.map((r) => r.series_year))].sort((a, b) => b - a);
   const shown = rows.filter((r) => (!year || String(r.series_year) === year) && (!status || r.status === status) && matchesResolution(r, q));
 
-  const tone = { approved: "paid", draft: "brand", archived: "owed" } as const;
+  const tone = { approved: "paid", draft: "muted", archived: "muted" } as const;
   const select = "h-11 w-auto rounded-xl bg-card";
 
   return (
@@ -44,7 +44,7 @@ export function ResolutionArchive({ rows, staff }: { rows: Row[]; staff: boolean
               icon={<IconTile icon={ScrollText} tone={r.status === "approved" ? "paid" : "brand"} />}
               title={r.title || "Untitled"}
               sub={resolutionNo(r.number, r.series_year)}
-              end={staff && <Chip tone={tone[r.status as keyof typeof tone] ?? "brand"}><span className="capitalize">{r.status}</span></Chip>}
+              end={staff && <Chip tone={tone[r.status as keyof typeof tone] ?? "muted"}><span className="capitalize">{r.status}</span></Chip>}
             />
           </Link>
         ))}

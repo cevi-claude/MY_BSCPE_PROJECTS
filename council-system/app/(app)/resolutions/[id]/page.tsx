@@ -3,12 +3,12 @@ import { isStaff, requireOrg } from "@/lib/auth";
 import { resolutionNo, toSignatories } from "@/lib/resolutions";
 import { createClient } from "@/lib/supabase/server";
 import { PrintButton } from "@/components/reports/print-button";
+import { Letterhead } from "@/components/reports/letterhead";
 import { ResolutionDocument } from "@/components/resolutions/resolution-document";
 import { ResolutionEditor } from "@/components/resolutions/resolution-editor";
 import { ActionButton } from "@/components/ui/action-button";
 import { Chip } from "@/components/dashboard/parts";
-import { PageHeader, Panel } from "@/components/ui/page";
-import { Pencil } from "lucide-react";
+import { PageHeader } from "@/components/ui/page";
 import { deleteResolution, setResolutionStatus } from "../actions";
 
 export const instant = false;
@@ -33,21 +33,17 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
   const staff = isStaff(role);
   const draft = r.status === "draft";
 
-  const tone = { approved: "paid", draft: "brand", archived: "owed" } as const;
+  const tone = { approved: "paid", draft: "muted", archived: "muted" } as const;
+  const header = <Letterhead org={org} title={resolutionNo(r.number, r.series_year)} stamp={false} />;
 
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
       <PageHeader
         back={{ href: "/resolutions", label: "Resolutions" }}
         title={resolutionNo(r.number, r.series_year)}
-        sub={<Chip tone={tone[r.status as keyof typeof tone] ?? "brand"}><span className="capitalize">{r.status}</span></Chip>}
+        sub={<Chip tone={tone[r.status as keyof typeof tone] ?? "muted"}><span className="capitalize">{r.status}</span></Chip>}
         actions={
           <>
-            {staff && draft && (
-              <ActionButton action={setResolutionStatus.bind(null, r.id, "approved")} confirmText="Mark this resolution approved? It becomes read-only and visible to members.">
-                Approve
-              </ActionButton>
-            )}
             {staff && r.status === "approved" && (
               <ActionButton action={setResolutionStatus.bind(null, r.id, "archived")} variant="outline" confirmText="Archive this resolution?">
                 Archive
@@ -63,10 +59,12 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
         }
       />
 
-      {staff && draft && (
-        <Panel label="Edit draft" icon={Pencil} variant="soft" open>
-          <ResolutionEditor
+      {staff && draft ? (
+        <ResolutionEditor
             id={r.id}
+            no={{ number: r.number, series_year: r.series_year }}
+            header={header}
+            placeHint={`e.g. Council office, ${org.school_name}`}
             initial={{
               title: r.title,
               whereas: r.whereas.length ? r.whereas : [""],
@@ -76,14 +74,11 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
               signatories: r.signatories,
             }}
           />
-        </Panel>
+      ) : (
+        <ResolutionDocument header={header} r={r} />
       )}
 
-      <div className="rounded-2xl bg-surface p-3 sm:p-6 print:bg-transparent print:p-0">
-        <ResolutionDocument org={org} r={r} />
-      </div>
-
-      {role === "admin" && (
+      {role === "admin" && draft && (
         <div className="print:hidden">
           <ActionButton action={deleteResolution.bind(null, r.id)} variant="destructive" confirmText={`Delete ${resolutionNo(r.number, r.series_year)}? Its number won't be reused unless it was the latest.`}>
             Delete resolution

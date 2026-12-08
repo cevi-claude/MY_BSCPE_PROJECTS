@@ -1,7 +1,7 @@
 // Run: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { approvedLine, matchesResolution, ordinal, resolutionNo, resolvedPrefix, toSignatories } from "./resolutions.ts";
+import { approvalProblem, approvedLine, matchesResolution, ordinal, resolutionNo, resolvedPrefix, toSignatories } from "./resolutions.ts";
 
 test("number and ordinal formatting", () => {
   assert.equal(resolutionNo(3, 2026), "Resolution No. 003, Series of 2026");
@@ -27,4 +27,13 @@ test("search by number, padded number, year-number, and title", () => {
 test("signatories normalize from the DB default []", () => {
   assert.deepEqual(toSignatories([]), { officers: [], adviser: "", dean: "" });
   assert.equal(toSignatories({ officers: [{ name: "A", position: "Governor" }], adviser: "B" }).officers.length, 1);
+});
+
+test("approval needs a real title and filled clauses", () => {
+  const ok = { title: "A RESOLUTION APPROVING THE BUDGET", whereas: ["x"], resolved: ["y"] };
+  assert.equal(approvalProblem(ok), null);
+  assert.match(approvalProblem({ ...ok, title: "A RESOLUTION " }), /title/);
+  assert.match(approvalProblem({ ...ok, whereas: [""] }), /WHEREAS/);
+  assert.match(approvalProblem({ ...ok, resolved: ["  "] }), /RESOLVED/);
+  assert.match(approvalProblem({ ...ok, resolved: null }), /RESOLVED/);
 });

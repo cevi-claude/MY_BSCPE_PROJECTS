@@ -1,6 +1,4 @@
-import type { Org } from "@/lib/auth";
-import { approvedLine, resolutionNo, resolvedPrefix, whereasPrefix, type Signatories } from "@/lib/resolutions";
-import { Letterhead } from "@/components/reports/letterhead";
+import { approvedLine, resolvedPrefix, whereasPrefix, type Signatories } from "@/lib/resolutions";
 
 export type ResolutionDoc = {
   number: number;
@@ -23,10 +21,12 @@ function Signer({ name, role }: { name: string; role: string }) {
 }
 
 // The formal document: letterhead, number, title, clauses, approval line, signatures. Prints on A4.
-export function ResolutionDocument({ org, r }: { org: Org; r: ResolutionDoc }) {
+// The letterhead comes in rendered (it reads server config), so the editor can show this as a live preview.
+export function ResolutionDocument({ header, r }: { header: React.ReactNode; r: ResolutionDoc }) {
   return (
+    <div className="rounded-2xl bg-surface p-3 sm:p-6 print:bg-transparent print:p-0">
     <article className="mx-auto max-w-3xl bg-white p-6 font-serif text-[13px] leading-relaxed text-neutral-900 shadow-sm print:p-0 print:shadow-none">
-      <Letterhead org={org} title={resolutionNo(r.number, r.series_year)} stamp={false} />
+      {header}
       <h2 className="mb-5 text-center text-sm font-bold uppercase">{r.title}</h2>
 
       <div className="grid gap-3 text-justify">
@@ -66,5 +66,6 @@ export function ResolutionDocument({ org, r }: { org: Org; r: ResolutionDoc }) {
         </div>
       </div>
     </article>
+    </div>
   );
 }

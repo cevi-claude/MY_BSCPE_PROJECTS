@@ -4,7 +4,7 @@ import { refreshAll } from "@/lib/fresh";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { dbError, todayManila, type ActionState } from "@/lib/form";
-import type { Signatories } from "@/lib/resolutions";
+import { approvalProblem, type Signatories } from "@/lib/resolutions";
 import { createClient } from "@/lib/supabase/server";
 
 // New draft, signatories prefilled with this semester's officers in rank order.
@@ -81,11 +81,10 @@ export async function setResolutionStatus(id: string, status: "draft" | "approve
   const { role } = await requireRole("admin", "officer");
   if (status === "draft" && role !== "admin") return { error: "Only admins can reopen a resolution." };
   const supabase = await createClient();
-  const { data: cur } = await supabase.from("resolutions").select("approved_date, whereas, resolved").eq("id", id).maybeSingle();
+  const { data: cur } = await supabase.from("resolutions").select("title, approved_date, whereas, resolved").eq("id", id).maybeSingle();
   if (!cur) return { error: "Not found." };
-  if (status === "approved" && (!(cur.whereas as string[]).length || !(cur.resolved as string[]).length)) {
-    return { error: "Add at least one WHEREAS and one RESOLVED clause, and save, before approving." };
-  }
+  const problem = status === "approved" && approvalProblem(cur);
+  if (problem) return { error: problem };
   const { error } = await supabase
     .from("resolutions")
     .update({ status, ...(status === "approved" && !cur.approved_date ? { approved_date: todayManila() } : {}) })
@@ -98,6 +97,8 @@ export async function setResolutionStatus(id: string, status: "draft" | "approve
 export async function deleteResolution(id: string): Promise<ActionState> {
   await requireRole("admin");
   const supabase = await createClient();
+  const { data: cur } = await supabase.from("resolutions").select("status").eq("id", id).maybeSingle();
+  if (cur?.status !== "draft") return { error: "Only drafts can be deleted. Reopen it as a draft first." };
   const { error } = await supabase.from("resolutions").delete().eq("id", id);
   if (error) return { error: dbError(error) };
   refreshAll();

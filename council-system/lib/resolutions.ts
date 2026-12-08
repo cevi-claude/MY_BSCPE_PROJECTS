@@ -40,3 +40,13 @@ export function matchesResolution(r: { number: number; series_year: number; titl
   const keys = [String(r.number), no, `${r.series_year}-${no}`, String(r.series_year), r.title.toLowerCase()];
   return q.split(/\s+/).every((w) => keys.some((k) => k.includes(w) || k === w.replace(/^0+/, "")));
 }
+
+// Why a resolution can't be approved yet, or null. Blank clauses and the starter title don't count.
+export function approvalProblem(r: { title: string | null; whereas: unknown; resolved: unknown }) {
+  const filled = (v: unknown) => Array.isArray(v) && v.some((c) => typeof c === "string" && c.trim() !== "");
+  const title = (r.title ?? "").trim().toUpperCase();
+  if (!title || title === "A RESOLUTION") return "Write the full title first.";
+  if (!filled(r.whereas)) return "Add at least one WHEREAS clause first.";
+  if (!filled(r.resolved)) return "Add at least one RESOLVED clause first.";
+  return null;
+}
