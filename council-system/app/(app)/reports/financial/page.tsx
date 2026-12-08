@@ -22,7 +22,7 @@ type Pay = { amount: number; type: string; obligation: { type: string } | null }
 type Ev = { id: string; name: string; date: string; fines_generated: boolean; require_time_out: boolean; attendance: { member_id: string; time_in: string | null; time_out: string | null }[] };
 
 export default async function FinancialReportPage({ searchParams }: PageProps<"/reports/financial">) {
-  const { org, semester: active } = await requireRole("admin", "officer");
+  const { org, semester: active } = await requireRole("admin", "officer", "adviser");
   const { semester: wanted } = await searchParams;
   const semId = (typeof wanted === "string" && wanted) || active?.id || NO_SEMESTER;
   const supabase = await createClient();

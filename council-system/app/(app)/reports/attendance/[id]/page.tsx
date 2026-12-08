@@ -14,7 +14,7 @@ const timeFmt = new Intl.DateTimeFormat("en-PH", { timeStyle: "short", timeZone:
 const time = (iso: string | null | undefined) => (iso ? timeFmt.format(new Date(iso)) : "");
 
 export default async function AttendanceReportPage({ params }: PageProps<"/reports/attendance/[id]">) {
-  const { org } = await requireRole("admin", "officer");
+  const { org } = await requireRole("admin", "officer", "adviser");
   const { id } = await params;
   const supabase = await createClient();
 

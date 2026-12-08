@@ -2,7 +2,7 @@
 
 import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
-import { dbError } from "@/lib/form";
+import { dbError, text, type ActionState } from "@/lib/form";
 import { parseOrgFields, uploadLogos } from "@/lib/org-form";
 import { createClient } from "@/lib/supabase/server";
 import type { SetupState } from "@/app/setup/actions";
@@ -25,4 +25,41 @@ export async function updateOrg(_: SetupState, fd: FormData): Promise<SetupState
 
   refreshAll();
   return { ok: "Settings saved." };
+}
+
+// ── Access: invites and account roles. Officers come from officer terms, not from here. ──
+const ROLES = ["member", "adviser", "admin"] as const;
+
+export async function inviteAccess(_: ActionState, fd: FormData): Promise<ActionState> {
+  const { org } = await requireRole("admin");
+  const email = text(fd, "email").toLowerCase();
+  const role = text(fd, "role");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
+  if (role !== "adviser" && role !== "admin") return { error: "Pick Adviser or Admin." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("org_invites").insert({ org_id: org.id, email, role });
+  if (error) return { error: dbError(error, "That email is already invited.") };
+  refreshAll();
+  return { ok: `Invited ${email}. They join as ${role === "admin" ? "an admin" : "the adviser"} once they sign up and confirm their email.` };
+}
+
+export async function cancelInvite(id: string): Promise<ActionState> {
+  await requireRole("admin");
+  const supabase = await createClient();
+  const { error } = await supabase.from("org_invites").delete().eq("id", id);
+  if (error) return { error: dbError(error) };
+  refreshAll();
+  return null;
+}
+
+export async function setAccess(profileId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const role = text(fd, "role");
+  if (!(ROLES as readonly string[]).includes(role)) return { error: "Pick a role." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("profiles").update({ role }).eq("id", profileId).select("id");
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: "You don't have permission to do that." };
+  refreshAll();
+  return { ok: "Saved." };
 }

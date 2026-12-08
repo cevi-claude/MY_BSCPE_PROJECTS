@@ -20,9 +20,10 @@ const TABS = { officers: "Officers", members: "Members", import: "Import QR CSV"
 type Tab = keyof typeof TABS;
 
 export default async function EventPage({ params, searchParams }: PageProps<"/events/[id]">) {
-  const { org, role } = await requireRole("admin", "officer");
+  const { org, role } = await requireRole("admin", "officer", "adviser");
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const tab: Tab = sp.tab === "members" || sp.tab === "import" ? sp.tab : "officers";
+  const canEdit = role !== "adviser";
+  const tab: Tab = sp.tab === "members" || (sp.tab === "import" && canEdit) ? sp.tab : "officers";
   const supabase = await createClient();
 
   // One parallel batch. Officer terms are few, so fetch all and filter to the event's semester here.
@@ -108,7 +109,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
             : <>{warning && <><b className="text-owed">{warning}</b> Everyone not checked in would be fined. </>}Generating now creates <b>{preview}</b> fine{preview === 1 ? "" : "s"} totaling <b className="text-owed tabular-nums">{formatPeso(previewTotal)}</b> and locks attendance.</>}
         </p>
         <div className="flex flex-wrap gap-2">
-          {!event.fines_generated && (
+          {!event.fines_generated && canEdit && (
             <ActionButton
               action={generateFines.bind(null, event.id)}
               variant={warning ? "outline" : "default"}
@@ -126,7 +127,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
       </section>
 
       <nav className="flex gap-1 overflow-x-auto rounded-2xl bg-card p-1 ring-1 ring-border" aria-label="Attendance">
-        {(Object.keys(TABS) as Tab[]).map((k) => (
+        {(Object.keys(TABS) as Tab[]).filter((k) => canEdit || k !== "import").map((k) => (
           <Link
             key={k}
             href={`/events/${event.id}?tab=${k}`}
@@ -141,10 +142,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
       </nav>
 
       {tab === "officers" && (
-        <CheckinForm key={`o-${event.locked}`} eventId={event.id} locked={event.locked} people={officers.map((p) => toPerson(p, p.position))} />
+        <CheckinForm key={`o-${event.locked}`} eventId={event.id} locked={event.locked || !canEdit} people={officers.map((p) => toPerson(p, p.position))} />
       )}
       {tab === "members" && (
-        <CheckinForm key={`m-${event.locked}`} eventId={event.id} locked={event.locked} people={members.map((p) => toPerson(p, p.section))} />
+        <CheckinForm key={`m-${event.locked}`} eventId={event.id} locked={event.locked || !canEdit} people={members.map((p) => toPerson(p, p.section))} />
       )}
       {tab === "import" &&
         (event.locked ? (
@@ -159,7 +160,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
           />
         ))}
 
-      {!event.locked && (
+      {!event.locked && canEdit && (
         <Panel label="Edit event" icon={Pencil} variant="soft">
           <EventForm event={event as EventFields} defaults={{ officer_fine: 0, member_fine: 0, date: event.date }} />
         </Panel>

@@ -11,7 +11,7 @@ import { Upload, UserPlus } from "lucide-react";
 export const instant = false;
 
 export default async function MembersPage() {
-  const { org, semester } = await requireRole("admin", "officer");
+  const { org, semester, role } = await requireRole("admin", "officer", "adviser");
   const supabase = await createClient();
   const [{ data: members }, { data: owing }, { data: accounts }, { data: terms }] = await Promise.all([
     supabase.from("members").select("id, id_number, full_name, section, year_level, email, active").order("full_name"),
@@ -37,13 +37,15 @@ export default async function MembersPage() {
               columns={["ID Number", "Name", "Section", "Year Level", "Email", "Status"]}
               rows={(members ?? []).map((m) => [m.id_number, m.full_name, m.section, m.year_level, m.email, m.active ? "Active" : "Inactive"])}
             />
-            <LinkButton href="/members/import" icon={Upload}>Import CSV</LinkButton>
+            {role !== "adviser" && <LinkButton href="/members/import" icon={Upload}>Import CSV</LinkButton>}
           </>
         }
       />
-      <Panel label="Add a member" icon={UserPlus}>
-        <MemberForm />
-      </Panel>
+      {role !== "adviser" && (
+        <Panel label="Add a member" icon={UserPlus}>
+          <MemberForm />
+        </Panel>
+      )}
       <MemberTable members={roster} />
     </div>
   );

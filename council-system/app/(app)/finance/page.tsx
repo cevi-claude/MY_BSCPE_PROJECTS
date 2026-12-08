@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowDownLeft, CircleCheck, HandHeart, Plus, Receipt } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { isStaff, requireRole } from "@/lib/auth";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards";
@@ -27,7 +27,7 @@ const panelButton =
   "flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold [&::-webkit-details-marker]:hidden";
 
 export default async function FinancePage({ searchParams }: PageProps<"/finance">) {
-  const { role } = await requireRole("admin", "officer");
+  const { role } = await requireRole("admin", "officer", "adviser");
   const { charge } = await searchParams; // dashboard "Charge" quick action opens the form
   const supabase = await createClient();
   // All members (inactive too: their unpaid rows still need names); forms get only active ones.
@@ -67,7 +67,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
         </Link>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      {isStaff(role) && <div className="grid gap-3 md:grid-cols-2">
         <details id="charge" open={!!charge} className="group rounded-2xl border bg-card open:p-4">
           <summary className={`${panelButton} bg-primary text-primary-foreground group-open:mb-4`}>
             <Plus className="size-4" aria-hidden /> Charge members
@@ -80,11 +80,11 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
           </summary>
           <ContributionForm members={members} />
         </details>
-      </div>
+      </div>}
 
       {rows.length > 0 && (
         <Section title="Unpaid" id="unpaid">
-          <ChargeCards rows={rows} names={names} canPay canDelete={isAdmin} />
+          <ChargeCards rows={rows} names={names} canPay={isStaff(role)} canDelete={isAdmin} />
         </Section>
       )}
 

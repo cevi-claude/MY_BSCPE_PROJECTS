@@ -20,7 +20,7 @@ function status(e: EventRow, today: string): [tone: "brand" | "owed" | "paid", l
 }
 
 export default async function EventsPage() {
-  const { org, semester } = await requireRole("admin", "officer");
+  const { org, semester, role } = await requireRole("admin", "officer", "adviser");
   const supabase = await createClient();
   const { data } = await supabase
     .from("events")
@@ -59,9 +59,11 @@ export default async function EventsPage() {
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
       <PageHeader title="Events" sub={semester?.name ?? "No active semester"} />
-      <Panel label="New event" icon={CalendarPlus}>
-        <EventForm defaults={{ officer_fine: org.default_officer_fine, member_fine: org.default_member_fine, date: today }} />
-      </Panel>
+      {role !== "adviser" && (
+        <Panel label="New event" icon={CalendarPlus}>
+          <EventForm defaults={{ officer_fine: org.default_officer_fine, member_fine: org.default_member_fine, date: today }} />
+        </Panel>
+      )}
       {upcoming.length > 0 && <Section title="Coming up">{list(upcoming)}</Section>}
       {past.length > 0 && <Section title="Past">{list(past)}</Section>}
       {!events.length && (

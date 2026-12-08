@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, HandCoins, Megaphone, Plus, ScrollText } from "lucide-react";
-import { isStaff, requireOrg } from "@/lib/auth";
+import { canView, isStaff, requireOrg } from "@/lib/auth";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
 import { clockLabel } from "@/lib/attendance";
@@ -28,7 +28,7 @@ const firstName = (full: string) => {
 
 export default async function DashboardPage() {
   const { fullName, role, memberId, semester, user } = await requireOrg();
-  const staff = isStaff(role);
+  const staff = canView(role); // officer view; advisers too, read-only
   const supabase = await createClient();
   const today = todayManila();
   const weekAgo = weekAgoISO();
@@ -199,14 +199,14 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <QuickActions
+      {isStaff(role) && <QuickActions
         items={[
           { href: "/finance#unpaid", label: "Record payment", icon: HandCoins },
           { href: "/finance?charge=1", label: "Charge", icon: Plus },
           { href: "/events", label: "New event", icon: CalendarDays },
           { href: "/announcements", label: "Announce", icon: Megaphone },
         ]}
-      />
+      />}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="grid content-start gap-5">

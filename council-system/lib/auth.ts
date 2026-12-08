@@ -17,7 +17,7 @@ export type Org = {
   officer_positions: string[];
 };
 
-export type Role = "admin" | "officer" | "member";
+export type Role = "admin" | "adviser" | "officer" | "member";
 
 // Signed-in user from the JWT, verified locally against the project's ES256 public key (cached),
 // so no auth-server round trip per request. Deduped per request.
@@ -62,7 +62,9 @@ export async function requireRole(...roles: Role[]) {
   return ctx;
 }
 
+// isStaff: can change things. canView: sees what officers see (advisers are read-only).
 export const isStaff = (role: Role) => role === "admin" || role === "officer";
+export const canView = (role: Role) => role !== "member";
 
 export function logoUrl(path: string | null) {
   return path ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/logos/${path}` : null;

@@ -12,7 +12,7 @@ export const instant = false;
 type Term = { id: string; position: string; member: { id: string; full_name: string } | null };
 
 export default async function OfficersPage({ searchParams }: PageProps<"/officers">) {
-  const { org, role } = await requireRole("admin", "officer");
+  const { org, role } = await requireRole("admin", "officer", "adviser");
   const { semester: wanted } = await searchParams;
   const supabase = await createClient();
 

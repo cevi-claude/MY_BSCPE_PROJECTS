@@ -16,7 +16,7 @@ const unpaidLabel = (n: number) => `${n} unpaid ${n === 1 ? "item" : "items"}`;
 type Term = { position: string; semester: { name: string; is_active: boolean } | null };
 
 export default async function MemberPage({ params }: PageProps<"/members/[id]">) {
-  const { role } = await requireRole("admin", "officer");
+  const { role } = await requireRole("admin", "officer", "adviser");
   const { id } = await params;
   const supabase = await createClient();
 
@@ -59,7 +59,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
       )}
 
       <Section title="Ledger">
-        <ChargeCards rows={rows} canPay canDelete={role === "admin"} />
+        <ChargeCards rows={rows} canPay={role !== "adviser"} canDelete={role === "admin"} />
       </Section>
 
       {!!contributions?.length && (
@@ -78,14 +78,14 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
         </Section>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      {role !== "adviser" && <div className="grid gap-3 md:grid-cols-2">
         <Panel label="Charge this member" icon={Plus}>
           <ChargeForm memberId={member.id} />
         </Panel>
         <Panel label="Edit details" icon={Pencil} variant="soft">
           <MemberForm member={member as MemberFields} />
         </Panel>
-      </div>
+      </div>}
     </div>
   );
 }

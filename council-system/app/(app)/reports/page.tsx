@@ -10,7 +10,7 @@ import { ChevronRight, FileText, Wallet } from "lucide-react";
 export const instant = false;
 
 export default async function ReportsPage() {
-  const { semester } = await requireRole("admin", "officer");
+  const { semester } = await requireRole("admin", "officer", "adviser");
   const supabase = await createClient();
   const { data: events } = await supabase
     .from("events")

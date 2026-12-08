@@ -14,7 +14,7 @@ import { ArrowUpRight, Paperclip, Plus } from "lucide-react";
 export const instant = false;
 
 export default async function ExpensesPage() {
-  const { role, semester, user } = await requireRole("admin", "officer");
+  const { role, semester, user } = await requireRole("admin", "officer", "adviser");
   const supabase = await createClient();
   const [{ data: expenses }, { data: auditor }, { data: resolutions }] = await Promise.all([
     supabase
@@ -42,9 +42,9 @@ export default async function ExpensesPage() {
         title="Expenses"
         sub={<>{semester?.name ?? "No active semester"} · <b className="text-foreground tabular-nums">{formatPeso(total)}</b> spent</>}
       />
-      <Panel label="Add an expense" icon={Plus}>
+      {role !== "adviser" && <Panel label="Add an expense" icon={Plus}>
         <ExpenseForm today={todayManila()} resolutions={(resolutions ?? []).map((r) => ({ id: r.id, label: `No. ${String(r.number).padStart(3, "0")}-${r.series_year} · ${r.title}` }))} />
-      </Panel>
+      </Panel>}
       <List empty="No expenses this semester.">
         {(expenses ?? []).map((e) => {
           const receipt = e.receipt_path ? urlFor.get(e.receipt_path) : null;

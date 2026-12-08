@@ -13,7 +13,7 @@ const LABEL = { due: "Dues", fine: "Fines", collectible: "Collectibles" };
 
 // Everyone with an unpaid balance, all semesters (unpaid carries over).
 export default async function UnpaidReportPage() {
-  const { org } = await requireRole("admin", "officer");
+  const { org } = await requireRole("admin", "officer", "adviser");
   const supabase = await createClient();
   const [{ data: balances }, { data: members }] = await Promise.all([
     supabase.from("obligation_balances").select("member_id, type, remaining").gt("remaining", 0),

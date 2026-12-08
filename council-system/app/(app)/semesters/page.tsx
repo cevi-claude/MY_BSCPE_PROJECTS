@@ -10,7 +10,7 @@ import { setActiveSemester } from "./actions";
 export const instant = false;
 
 export default async function SemestersPage() {
-  const { role } = await requireRole("admin", "officer");
+  const { role } = await requireRole("admin", "officer", "adviser");
   const supabase = await createClient();
   const { data: semesters } = await supabase
     .from("semesters")

@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
 
-export type NavItem = { href: string; label: string; short?: string; icon: LucideIcon; min: "member" | "staff" | "admin" };
+export type NavItem = { href: string; label: string; short?: string; icon: LucideIcon; min: "member" | "viewer" | "staff" | "admin" };
 
 // One source for the desktop sidebar (grouped) and the phone tab bar + "More" sheet.
 // Who sees a link mirrors the page guards and RLS; hiding it just avoids dead ends.
@@ -13,17 +13,17 @@ export const NAV_GROUPS: { title: string | null; items: NavItem[] }[] = [
   {
     title: "Money",
     items: [
-      { href: "/finance", label: "Finance", icon: Wallet, min: "staff" },
-      { href: "/expenses", label: "Expenses", icon: Receipt, min: "staff" },
+      { href: "/finance", label: "Finance", icon: Wallet, min: "viewer" },
+      { href: "/expenses", label: "Expenses", icon: Receipt, min: "viewer" },
     ],
   },
   {
     title: "People",
     items: [
-      { href: "/events", label: "Events", icon: CalendarDays, min: "staff" },
-      { href: "/members", label: "Members", icon: Users, min: "staff" },
-      { href: "/officers", label: "Officers", icon: UserCog, min: "staff" },
-      { href: "/semesters", label: "Semesters", icon: CalendarClock, min: "staff" },
+      { href: "/events", label: "Events", icon: CalendarDays, min: "viewer" },
+      { href: "/members", label: "Members", icon: Users, min: "viewer" },
+      { href: "/officers", label: "Officers", icon: UserCog, min: "viewer" },
+      { href: "/semesters", label: "Semesters", icon: CalendarClock, min: "viewer" },
     ],
   },
   {
@@ -37,15 +37,16 @@ export const NAV_GROUPS: { title: string | null; items: NavItem[] }[] = [
     title: "Records",
     items: [
       { href: "/resolutions", label: "Resolutions", icon: ScrollText, min: "member" },
-      { href: "/reports", label: "Reports", icon: ChartColumn, min: "staff" },
-      { href: "/audit", label: "Audit log", icon: History, min: "staff" },
+      { href: "/reports", label: "Reports", icon: ChartColumn, min: "viewer" },
+      { href: "/audit", label: "Audit log", icon: History, min: "viewer" },
     ],
   },
   { title: "Admin", items: [{ href: "/settings", label: "Settings", icon: Settings, min: "admin" }] },
 ];
 
 export const canSee = (item: NavItem, role: Role) =>
-  item.min === "member" || (item.min === "staff" ? role !== "member" : role === "admin");
+  item.min === "member" ||
+  (item.min === "viewer" ? role !== "member" : item.min === "staff" ? role === "admin" || role === "officer" : role === "admin");
 
 // Phone tab bar: the 3-4 places each role visits most; everything else lives under "More".
 const TABS: Record<"staff" | "member", string[]> = {

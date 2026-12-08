@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isStaff, requireOrg } from "@/lib/auth";
+import { canView, isStaff, requireOrg } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { AnnouncementForm } from "@/components/announcements/announcement-form";
@@ -12,6 +12,7 @@ export const instant = false;
 export default async function AnnouncementsPage() {
   const { org, role } = await requireOrg();
   const staff = isStaff(role);
+  const viewer = canView(role);
   const supabase = await createClient();
   // RLS shows members only published ones.
   const [{ data: items }, { data: events }] = await Promise.all([
@@ -21,7 +22,7 @@ export default async function AnnouncementsPage() {
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
-      <PageHeader title="Announcements" sub={staff ? "Drafts are only visible to officers." : `News from ${org.short_name}.`} />
+      <PageHeader title="Announcements" sub={viewer ? "Drafts are only visible to officers." : `News from ${org.short_name}.`} />
       {staff && (
         <Panel label="New announcement" icon={Plus}>
           <AnnouncementForm events={events ?? []} orgShort={org.short_name} />
@@ -40,7 +41,7 @@ export default async function AnnouncementsPage() {
                     {ev ? `${ev.name} · ${formatDate(ev.date)}` : formatDate(a.created_at)}
                   </p>
                 </div>
-                {staff && <Chip tone={a.status === "draft" ? "muted" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
+                {viewer && <Chip tone={a.status === "draft" ? "muted" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
               </div>
               {a.body && <p className={`mt-3 text-sm whitespace-pre-line ${staff ? "line-clamp-2" : ""}`}>{a.body}</p>}
             </>

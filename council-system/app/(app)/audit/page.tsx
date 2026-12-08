@@ -15,7 +15,7 @@ const ICON = { insert: Plus, update: Pencil, delete: Trash2 } as Record<string, 
 
 // Read-only. Rows are written by DB triggers on every money, event, attendance, and resolution change.
 export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
-  await requireRole("admin", "officer");
+  await requireRole("admin", "officer", "adviser");
   const sp = await searchParams;
   const table = typeof sp.table === "string" && sp.table in TABLE_LABEL ? sp.table : "";
   const page = Math.max(0, Number(sp.page) || 0);
