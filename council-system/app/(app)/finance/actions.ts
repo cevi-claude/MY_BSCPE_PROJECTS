@@ -50,11 +50,13 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
   if (!amount) return { error: "Enter an amount greater than zero." };
   const date = paidOn(fd);
   if (date.error) return { error: date.error };
+  const receiptNo = optional(fd, "receipt_no");
+  if (receiptNo && receiptNo.length > 40) return { error: "OR number is too long." };
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("payments")
-    .insert({ org_id: org.id, obligation_id: text(fd, "obligation_id"), amount, type: "payment", ...(date.at && { paid_at: date.at }) });
+    .insert({ org_id: org.id, obligation_id: text(fd, "obligation_id"), amount, type: "payment", receipt_no: receiptNo, ...(date.at && { paid_at: date.at }) });
   if (error) return { error: dbError(error) };
   refreshAll();
   return { ok: "Paid." };

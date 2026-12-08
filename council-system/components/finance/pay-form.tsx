@@ -16,7 +16,8 @@ export function PayForm({ obligationId, remainingCents, label }: { obligationId:
     const fd = new FormData(e.currentTarget);
     const cents = Math.round(Number(fd.get("amount")) * 100);
     const on = String(fd.get("paid_on") || todayManila());
-    if (!confirm(`Record ${formatPeso(cents)} from ${label}, paid ${formatDate(on)}?`)) e.preventDefault();
+    const or = String(fd.get("receipt_no") ?? "").trim();
+    if (!confirm(`Record ${formatPeso(cents)} from ${label}, paid ${formatDate(on)}${or ? `, OR ${or}` : ""}?`)) e.preventDefault();
   };
   return (
     <form action={action} onSubmit={confirmPay} className="grid gap-1.5">
@@ -46,6 +47,13 @@ export function PayForm({ obligationId, remainingCents, label }: { obligationId:
           className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-base"
         />
       </div>
+      <input
+        name="receipt_no"
+        maxLength={40}
+        placeholder="OR no. (optional)"
+        aria-label="Official receipt number"
+        className="h-11 min-w-0 rounded-xl border bg-background px-3 text-base"
+      />
       <button
           type="submit"
           disabled={pending}

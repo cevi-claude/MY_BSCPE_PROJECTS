@@ -19,7 +19,8 @@ const CATEGORIES = [
 ] as const;
 const peso = (cents: number) => cents / 100; // for export cells
 
-type Pay = { amount: number; type: string; obligation: { type: string } | null };
+type Pay = { id: string; amount: number; type: string; paid_at: string; member_id: string | null; receipt_no: string | null; description: string | null; obligation: { type: string; description: string | null } | null };
+const LABEL: Record<string, string> = Object.fromEntries(CATEGORIES);
 type Ev = { id: string; name: string; date: string; fines_generated: boolean; require_time_out: boolean; attendance: { member_id: string; time_in: string | null; time_out: string | null }[] };
 
 export default async function FinancialReportPage({ searchParams }: PageProps<"/reports/financial">) {
@@ -31,7 +32,7 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
   const [{ data: semesters }, { data: payments }, { data: expenses }, { data: events }, { data: terms }, { data: members }, { data: balances }] =
     await Promise.all([
       supabase.from("semesters").select("id, name, start_date, end_date").order("created_at", { ascending: false }),
-      supabase.from("payments").select("amount, type, obligation:obligations(type)").eq("semester_id", semId),
+      supabase.from("payments").select("id, amount, type, paid_at, member_id, receipt_no, description, obligation:obligations(type, description)").eq("semester_id", semId).order("paid_at"),
       supabase.from("expenses").select("id, date, description, amount, certified_at, resolution:resolutions(number, series_year)").eq("semester_id", semId).order("date"),
       supabase
         .from("events")
@@ -84,6 +85,15 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
     return (members ?? []).find((m) => m.id === id)?.full_name ?? null;
   };
   const title = `Financial Report · ${semester?.name ?? "No semester"}`;
+  const memberName = new Map((members ?? []).map((m) => [m.id as string, m.full_name as string]));
+  const payRows = ((payments ?? []) as unknown as Pay[]).map((p) => ({
+    id: p.id,
+    date: new Date(p.paid_at).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }), // Manila day, not UTC
+    who: (p.member_id && memberName.get(p.member_id)) || "Non-member",
+    what: p.type === "contribution" ? ["Contribution", p.description].filter(Boolean).join(": ") : [LABEL[p.obligation?.type ?? ""] ?? p.obligation?.type, p.obligation?.description].filter(Boolean).join(": "),
+    or: p.receipt_no ?? "",
+    cents: toCents(p.amount),
+  }));
 
   return (
     <div className="mx-auto grid max-w-4xl grid-cols-1 text-neutral-900">
@@ -132,6 +142,39 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
               <td>Total income</td>
               <td className="text-right tabular-nums">{formatPeso(totalIncome)}</td>
               <td className="text-center">{(payments ?? []).length}</td>
+            </tr>
+          </tbody>
+        </table>
+      </ReportSection>
+
+      <ReportSection
+        title="Payments received"
+        actions={
+          <ExportButtons
+            filename={`${org.short_name} payments ${semester?.name ?? ""}`}
+            columns={["Date", "From", "For", "OR No.", "Amount (PHP)"]}
+            rows={payRows.map((p) => [p.date, p.who, p.what, p.or, peso(p.cents)])}
+          />
+        }
+      >
+        <table className={reportTable}>
+          <thead>
+            <tr><th>Date</th><th>From</th><th>For</th><th>OR No.</th><th className="text-right!">Amount</th></tr>
+          </thead>
+          <tbody>
+            {payRows.map((p) => (
+              <tr key={p.id}>
+                <td className="whitespace-nowrap">{formatDate(p.date)}</td>
+                <td>{p.who}</td>
+                <td>{p.what}</td>
+                <td className="whitespace-nowrap">{p.or || "—"}</td>
+                <td className="text-right tabular-nums">{formatPeso(p.cents)}</td>
+              </tr>
+            ))}
+            {payRows.length === 0 && <tr><td colSpan={5} className="text-center text-neutral-500">No payments recorded</td></tr>}
+            <tr className="bg-primary/10 font-bold">
+              <td colSpan={4}>Total received</td>
+              <td className="text-right tabular-nums">{formatPeso(totalIncome)}</td>
             </tr>
           </tbody>
         </table>

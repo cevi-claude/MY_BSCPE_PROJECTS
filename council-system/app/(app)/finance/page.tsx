@@ -19,6 +19,7 @@ type Payment = {
   type: string;
   description: string | null;
   member_id: string | null;
+  receipt_no: string | null;
   obligation: { type: string; description: string | null } | null;
   receiver: { full_name: string | null; member: { full_name: string } | null } | null;
 };
@@ -35,7 +36,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
   // All members (inactive too: their unpaid rows still need names); forms get only active ones.
   let paymentsQuery = supabase
     .from("payments")
-    .select("id, amount, paid_at, type, description, member_id, obligation:obligations(type, description), receiver:profiles(full_name, member:members(full_name))")
+    .select("id, amount, paid_at, type, description, member_id, receipt_no, obligation:obligations(type, description), receiver:profiles(full_name, member:members(full_name))")
     .order("paid_at", { ascending: false });
   if (showAll !== "all") paymentsQuery = paymentsQuery.limit(PAGE);
   const [{ data: everyone }, { data: outstanding }, { data: payments }] = await Promise.all([
@@ -102,6 +103,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
               sub={[
                 formatDate(p.paid_at), // first, so a narrow screen truncates the label, not the date
                 ...(p.type === "contribution" ? ["Contribution", p.description] : [TYPE_LABEL[p.obligation?.type ?? ""], p.obligation?.description]),
+                p.receipt_no && `OR ${p.receipt_no}`,
                 (p.receiver?.member?.full_name ?? p.receiver?.full_name) && `by ${p.receiver?.member?.full_name ?? p.receiver?.full_name}`,
               ].filter(Boolean).join(" · ")}
               end={
