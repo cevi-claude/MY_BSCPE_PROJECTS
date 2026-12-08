@@ -27,10 +27,11 @@ const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((
 // Charges as cards: big amount owed, one obvious "Record payment". Works on a phone without sideways scroll.
 // With names (Finance page) it adds search and type filters; without (a member's page) it lists their ledger.
 export function ChargeCards({
-  rows, names, canPay, canDelete,
+  rows, names, search, canPay, canDelete,
 }: {
   rows: BalanceRow[];
   names?: Record<string, string>;
+  search?: Record<string, string>; // member id → text to match (name, ID number, section)
   canPay: boolean;
   canDelete: boolean;
 }) {
@@ -38,7 +39,7 @@ export function ChargeCards({
   const [type, setType] = useState<string>("all");
   const needle = q.trim().toLowerCase();
   const shown = rows.filter(
-    (r) => (type === "all" || r.type === type) && (!needle || (names?.[r.member_id] ?? "").toLowerCase().includes(needle)),
+    (r) => (type === "all" || r.type === type) && (!needle || (search?.[r.member_id] ?? names?.[r.member_id] ?? "").toLowerCase().includes(needle)),
   );
   // Unpaid get the big cards; settled charges (only on a member's ledger) shrink to rows below.
   const open = shown.filter((r) => toCents(r.remaining) > 0);
@@ -54,8 +55,8 @@ export function ChargeCards({
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search a name"
-              aria-label="Search unpaid by name"
+              placeholder="Search name, ID number or section"
+              aria-label="Search unpaid"
               className="w-full min-w-0 bg-transparent text-base outline-none"
             />
           </label>
@@ -66,7 +67,7 @@ export function ChargeCards({
                 type="button"
                 aria-pressed={type === k}
                 onClick={() => setType(k)}
-                className="min-h-9 rounded-full border bg-card px-3.5 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                className="min-h-11 rounded-full border bg-card px-4 text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
               >
                 {l}
               </button>
@@ -109,7 +110,13 @@ export function ChargeCards({
                   </p>
                 </div>
               </div>
-              {canPay && <PayForm obligationId={r.id} remainingCents={owed} />}
+              {canPay && (
+                <PayForm
+                  obligationId={r.id}
+                  remainingCents={owed}
+                  label={`${name ?? "this member"} for ${TYPE_LABEL[r.type] ?? r.type}${r.description ? ` (${r.description})` : ""}`}
+                />
+              )}
             </article>
           );
         })}

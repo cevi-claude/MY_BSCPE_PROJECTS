@@ -5,13 +5,21 @@ import { useActionState } from "react";
 import { recordPayment } from "@/app/(app)/finance/actions";
 import { FormStatus } from "@/components/ui/form-status";
 import { todayManila } from "@/lib/form";
+import { formatDate, formatPeso } from "@/lib/format";
 
 // Record a payment against one charge. Amount starts at the full balance; edit it for a partial payment.
-export function PayForm({ obligationId, remainingCents }: { obligationId: string; remainingCents: number }) {
+// label: what the confirm names, e.g. "vinceee for Fine (Sports Day)". Officers can't delete a payment, so ask first.
+export function PayForm({ obligationId, remainingCents, label }: { obligationId: string; remainingCents: number; label: string }) {
   const [state, action, pending] = useActionState(recordPayment, null);
   const full = (remainingCents / 100).toFixed(2);
+  const confirmPay = (e: React.FormEvent<HTMLFormElement>) => {
+    const fd = new FormData(e.currentTarget);
+    const cents = Math.round(Number(fd.get("amount")) * 100);
+    const on = String(fd.get("paid_on") || todayManila());
+    if (!confirm(`Record ${formatPeso(cents)} from ${label}, paid ${formatDate(on)}?`)) e.preventDefault();
+  };
   return (
-    <form action={action} className="grid gap-1.5">
+    <form action={action} onSubmit={confirmPay} className="grid gap-1.5">
       <input type="hidden" name="obligation_id" value={obligationId} />
       <div className="flex gap-2">
         <label className="flex h-11 w-32 flex-none items-center rounded-xl border bg-background px-3 text-base focus-within:ring-2 focus-within:ring-ring/50">
@@ -46,7 +54,7 @@ export function PayForm({ obligationId, remainingCents }: { obligationId: string
           <Check className="size-4" aria-hidden />
           {pending ? "Saving…" : "Record payment"}
         </button>
-      {state?.error && <FormStatus state={state} />}
+      <FormStatus state={state} />
     </form>
   );
 }

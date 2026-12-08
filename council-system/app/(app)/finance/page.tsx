@@ -20,7 +20,9 @@ type Payment = {
   description: string | null;
   member_id: string | null;
   obligation: { type: string; description: string | null } | null;
+  receiver: { full_name: string | null; member: { full_name: string } | null } | null;
 };
+const PAGE = 25;
 
 // A summary styled as a real button; the panel opens below it (native <details>, works without JS).
 const panelButton =
@@ -28,20 +30,22 @@ const panelButton =
 
 export default async function FinancePage({ searchParams }: PageProps<"/finance">) {
   const { role } = await requireRole("admin", "officer", "adviser");
-  const { charge } = await searchParams; // dashboard "Charge" quick action opens the form
+  const { charge, payments: showAll } = await searchParams; // dashboard "Charge" quick action opens the form
   const supabase = await createClient();
   // All members (inactive too: their unpaid rows still need names); forms get only active ones.
+  let paymentsQuery = supabase
+    .from("payments")
+    .select("id, amount, paid_at, type, description, member_id, obligation:obligations(type, description), receiver:profiles(full_name, member:members(full_name))")
+    .order("paid_at", { ascending: false });
+  if (showAll !== "all") paymentsQuery = paymentsQuery.limit(PAGE);
   const [{ data: everyone }, { data: outstanding }, { data: payments }] = await Promise.all([
     supabase.from("members").select("id, full_name, id_number, section, active").order("full_name"),
     supabase.from("obligation_balances").select("*").gt("remaining", 0).order("created_at"),
-    supabase
-      .from("payments")
-      .select("id, amount, paid_at, type, description, member_id, obligation:obligations(type, description)")
-      .order("paid_at", { ascending: false })
-      .limit(25),
+    paymentsQuery,
   ]);
   const members = (everyone ?? []).filter((m) => m.active) as MemberOption[];
   const names = Object.fromEntries((everyone ?? []).map((m) => [m.id as string, m.full_name as string]));
+  const search = Object.fromEntries((everyone ?? []).map((m) => [m.id as string, [m.full_name, m.id_number, m.section].filter(Boolean).join(" ")]));
   const rows = (outstanding ?? []) as BalanceRow[];
   const total = rows.reduce((s, r) => s + toCents(r.remaining), 0);
   const people = new Set(rows.map((r) => r.member_id)).size;
@@ -84,11 +88,11 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
 
       {rows.length > 0 && (
         <Section title="Unpaid" id="unpaid">
-          <ChargeCards rows={rows} names={names} canPay={isStaff(role)} canDelete={isAdmin} />
+          <ChargeCards rows={rows} names={names} search={search} canPay={isStaff(role)} canDelete={isAdmin} />
         </Section>
       )}
 
-      <Section title="Recent payments">
+      <Section title={showAll === "all" ? "All payments" : "Recent payments"} id="payments">
         <List empty="No payments yet.">
           {((payments ?? []) as unknown as Payment[]).map((p) => (
             <Row
@@ -98,6 +102,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
               sub={[
                 formatDate(p.paid_at), // first, so a narrow screen truncates the label, not the date
                 ...(p.type === "contribution" ? ["Contribution", p.description] : [TYPE_LABEL[p.obligation?.type ?? ""], p.obligation?.description]),
+                (p.receiver?.member?.full_name ?? p.receiver?.full_name) && `by ${p.receiver?.member?.full_name ?? p.receiver?.full_name}`,
               ].filter(Boolean).join(" · ")}
               end={
                 <span className="flex items-center gap-1">
@@ -108,6 +113,11 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
             />
           ))}
         </List>
+        {showAll !== "all" && (payments ?? []).length === PAGE && (
+          <Link href="/finance?payments=all#payments" className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-brand-strong hover:underline">
+            Show all payments
+          </Link>
+        )}
       </Section>
     </div>
   );
