@@ -7,8 +7,10 @@ import { createClient } from "@/lib/supabase/server";
 
 const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
 
-export async function addExpense(_: ActionState, fd: FormData): Promise<ActionState> {
+// Add (no id) or edit an uncertified expense (id). guard_expense() refuses changes to certified ones.
+export async function saveExpense(_: ActionState, fd: FormData): Promise<ActionState> {
   const { org, semester } = await requireRole("admin", "officer");
+  const id = text(fd, "id");
   const amount = positiveMoney(text(fd, "amount"));
   const description = text(fd, "description");
   const date = text(fd, "date") || todayManila();
@@ -21,7 +23,7 @@ export async function addExpense(_: ActionState, fd: FormData): Promise<ActionSt
     return { error: "Receipt must be an image or PDF up to 4MB." };
   }
 
-  if (!semester) return { error: "Set an active semester first." };
+  if (!id && !semester) return { error: "Set an active semester first." };
   const supabase = await createClient();
 
   let receiptPath: string | null = null;
@@ -30,12 +32,25 @@ export async function addExpense(_: ActionState, fd: FormData): Promise<ActionSt
     const { error } = await supabase.storage.from("receipts").upload(receiptPath, file, { contentType: file.type });
     if (error) return { error: `Receipt upload failed: ${error.message}` };
   }
+  const dropNew = async () => { if (receiptPath) await supabase.storage.from("receipts").remove([receiptPath]); };
+  const row = { amount, description, date, resolution_id: optional(fd, "resolution_id"), ...(receiptPath && { receipt_path: receiptPath }) };
 
-  const { error } = await supabase
-    .from("expenses")
-    .insert({ org_id: org.id, semester_id: semester.id, amount, description, date, receipt_path: receiptPath, resolution_id: optional(fd, "resolution_id") });
+  if (id) {
+    const { data: old } = await supabase.from("expenses").select("receipt_path").eq("id", id).maybeSingle();
+    const { data, error } = await supabase.from("expenses").update(row).eq("id", id).select("id");
+    if (error || !data?.length) {
+      await dropNew();
+      return { error: error ? dbError(error) : "You can't change that expense." };
+    }
+    // ponytail: only admins may delete files, so an officer replacing a receipt leaves the old file in storage.
+    if (receiptPath && old?.receipt_path) await supabase.storage.from("receipts").remove([old.receipt_path]);
+    refreshAll();
+    return { ok: "Saved." };
+  }
+
+  const { error } = await supabase.from("expenses").insert({ ...row, org_id: org.id, semester_id: semester!.id });
   if (error) {
-    if (receiptPath) await supabase.storage.from("receipts").remove([receiptPath]);
+    await dropNew();
     return { error: dbError(error) };
   }
   refreshAll();
