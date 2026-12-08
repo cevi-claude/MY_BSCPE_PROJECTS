@@ -5,6 +5,7 @@ import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
 import { clockLabel } from "@/lib/attendance";
 import { createClient } from "@/lib/supabase/server";
+import { resolutionNo } from "@/lib/resolutions";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Chip, DateTile, Hero, IconTile, Initials, List, QuickActions, Row, Section, Stat } from "@/components/dashboard/parts";
 
@@ -36,7 +37,7 @@ export default async function DashboardPage() {
   const [
     { data: sem }, { data: all }, { data: mine }, { count: eventCount }, { data: upcoming },
     { data: recentPay }, { data: recentExp }, { data: dueReminders }, { data: news }, { data: week }, { data: owing }, { data: people },
-    { data: auditor }, { count: toCertify },
+    { data: auditor }, { count: toCertify }, { data: spent },
   ] = await Promise.all([
     supabase.rpc("finance_summary", { p_semester: semester?.id ?? null }),
     supabase.rpc("finance_summary"),
@@ -55,6 +56,9 @@ export default async function DashboardPage() {
       ? supabase.from("expenses").select("id", { count: "exact", head: true }).eq("semester_id", semester?.id ?? NO_SEMESTER)
           .is("certified_at", null).or(`recorded_by.is.null,recorded_by.neq.${user.id}`)
       : none,
+    // Students see where council money went (expenses are readable org-wide; totals come from finance_summary).
+    staff ? none : supabase.from("expenses").select("id, amount, date, description, certified_at, resolution:resolutions(number, series_year)")
+      .eq("semester_id", semester?.id ?? NO_SEMESTER).order("date", { ascending: false }),
   ]);
 
   const s = (sem ?? EMPTY) as Summary;
@@ -102,6 +106,36 @@ export default async function DashboardPage() {
 
   // ── Student (member) home: what they owe comes first ──
   if (!staff) {
+    const spentRow = (e: NonNullable<typeof spent>[number]) => {
+      const r = e.resolution as unknown as { number: number; series_year: number } | null;
+      return (
+        <Row
+          key={e.id}
+          icon={<IconTile icon={ArrowUpRight} tone="owed" />}
+          title={e.description}
+          sub={[formatDate(e.date), r && resolutionNo(r.number, r.series_year).replace("Resolution ", "Res. "), e.certified_at && "Checked by Auditor"].filter(Boolean).join(" · ")}
+          end={<span className="font-bold whitespace-nowrap tabular-nums">{formatPeso(toCents(e.amount))}</span>}
+        />
+      );
+    };
+    const funds = (
+      <Section title="Council funds">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2"><Stat label="Cash on hand" cents={toCents(a.income) - toCents(a.expenses)} /></div>
+          <Stat label="Collected · this sem" cents={toCents(s.income)} />
+          <Stat label="Spent · this sem" cents={toCents(s.expenses)} />
+        </div>
+        <List empty="Nothing spent yet this semester.">{(spent ?? []).slice(0, 5).map(spentRow)}</List>
+        {(spent?.length ?? 0) > 5 && (
+          <details className="grid gap-2">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-0.5 text-sm font-semibold text-brand-strong [&::-webkit-details-marker]:hidden">
+              Show all {spent!.length} expenses
+            </summary>
+            <List>{spent!.slice(5).map(spentRow)}</List>
+          </details>
+        )}
+      </Section>
+    );
     return (
       <div className="mx-auto grid max-w-3xl gap-5">
         {header}
@@ -137,6 +171,7 @@ export default async function DashboardPage() {
           {announcements}
           {events}
         </div>
+        {funds}
       </div>
     );
   }
