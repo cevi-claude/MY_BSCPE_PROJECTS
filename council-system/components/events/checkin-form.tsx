@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { saveManualAttendance } from "@/app/(app)/events/actions";
 import { normName } from "@/lib/attendance";
 import { FormStatus } from "@/components/ui/form-status";
 import { SearchField } from "@/components/ui/search-field";
+import { useLeaveWarning } from "@/components/ui/use-leave-warning";
 
 export type CheckinPerson = {
   id: string;
@@ -29,23 +30,7 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
   const dirty = checked.size !== saved.size || [...checked].some((id) => !saved.has(id));
 
   // Ticks live only in this form: warn before a link, a tab switch, or closing the page throws them away.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    const onClick = (e: MouseEvent) => {
-      const a = (e.target as Element | null)?.closest?.("a[href]");
-      if (a && !confirm("You have unsaved attendance. Leave without saving?")) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", onClick, true);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", onClick, true);
-    };
-  }, [dirty]);
+  useLeaveWarning(dirty, "You have unsaved attendance. Leave without saving?");
   const toggle = (id: string, on: boolean) =>
     setChecked((s) => {
       const n = new Set(s);

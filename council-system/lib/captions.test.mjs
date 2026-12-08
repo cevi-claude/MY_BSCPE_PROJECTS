@@ -28,6 +28,11 @@ test("gc caption clips long bodies on a word boundary", () => {
   assert.ok(line.length <= 201 && line.endsWith("…"), line);
 });
 
+test("gc caption keeps the body's line breaks", () => {
+  const c = gcCaption({ ...input, body: "venue: dmlab  \n\n\ncall time: 9:30am", event: null });
+  assert.equal(c, "📢 General Assembly\nvenue: dmlab\ncall time: 9:30am");
+});
+
 test("reminders pick the template by platform and count down", () => {
   assert.equal(isShortPlatform("Messenger GC"), true);
   assert.equal(isShortPlatform("FB Page"), false);

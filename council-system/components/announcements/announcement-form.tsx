@@ -4,6 +4,8 @@ import { useActionState, useState } from "react";
 import { saveAnnouncement } from "@/app/(app)/announcements/actions";
 import { fbCaption, gcCaption, type CaptionEvent } from "@/lib/captions";
 import { formatDate } from "@/lib/format";
+import { todayManila } from "@/lib/form";
+import { useLeaveWarning } from "@/components/ui/use-leave-warning";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { FormStatus } from "@/components/ui/form-status";
@@ -31,6 +33,15 @@ export function AnnouncementForm({
   const [status, setStatus] = useState(announcement?.status ?? "draft");
   const label = status === "draft" ? "Save draft" : announcement?.status === "published" ? "Save" : "Publish";
   const event = events.find((e) => e.id === eventId) ?? null;
+  const dirty = announcement
+    ? title !== announcement.title || body !== announcement.body || eventId !== (announcement.event_id ?? "") || status !== announcement.status
+    : !!(title.trim() || body.trim());
+  useLeaveWarning(dirty, "This announcement has unsaved changes. Leave without saving?");
+  // Upcoming events first (soonest on top), past ones after.
+  const today = todayManila();
+  const upcoming = events.filter((e) => e.date >= today).sort((x, y) => x.date.localeCompare(y.date));
+  const past = events.filter((e) => e.date < today);
+  const option = (e: EventOption) => <option key={e.id} value={e.id}>{e.name} · {formatDate(e.date)}</option>;
   const captions = [
     ["Facebook Page", fbCaption({ title, body, orgShort, event })],
     ["Group chat", gcCaption({ title, body, orgShort, event })],
@@ -60,9 +71,8 @@ export function AnnouncementForm({
             <Label htmlFor="event_id">Related event</Label>
             <NativeSelect id="event_id" name="event_id" value={eventId} onChange={(e) => setEventId(e.target.value)}>
               <option value="">None</option>
-              {events.map((e) => (
-                <option key={e.id} value={e.id}>{e.name} · {formatDate(e.date)}</option>
-              ))}
+              {upcoming.length > 0 && <optgroup label="Coming up">{upcoming.map(option)}</optgroup>}
+              {past.length > 0 && <optgroup label="Past">{past.map(option)}</optgroup>}
             </NativeSelect>
           </div>
           <div className="grid gap-1.5">

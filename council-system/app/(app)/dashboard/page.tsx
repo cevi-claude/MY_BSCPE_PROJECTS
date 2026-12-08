@@ -118,7 +118,7 @@ export default async function DashboardPage() {
     <Section title="Announcements" href="/announcements">
       <List empty="No announcements yet.">
         {(news ?? []).map((n) => (
-          <Link key={n.id} href={staff ? `/announcements/${n.id}` : `/announcements#${n.id}`} className="block hover:bg-surface">
+          <Link key={n.id} href={isStaff(role) ? `/announcements/${n.id}` : `/announcements#${n.id}`} className="block hover:bg-surface">
             <Row icon={<IconTile icon={Megaphone} />} title={n.title} sub={n.body} />
           </Link>
         ))}

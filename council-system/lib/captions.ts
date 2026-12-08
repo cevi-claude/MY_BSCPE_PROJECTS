@@ -16,8 +16,9 @@ export const hashtag = (s: string) => "#" + s.replace(/[^\p{L}\p{N}]+/gu, "");
 // Group chats get the short version; everything else (FB Page, IG...) gets the full one.
 export const isShortPlatform = (platform: string) => /gc|group|messenger|chat|sms/i.test(platform);
 
+// Keeps line breaks (a GC message reads fine with them); only runs of spaces and blank lines collapse.
 function clip(s: string, max: number) {
-  const t = s.trim().replace(/\s+/g, " ");
+  const t = s.trim().replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{2,}/g, "\n");
   if (t.length <= max) return t;
   const cut = t.slice(0, max);
   return cut.slice(0, cut.lastIndexOf(" ") > max * 0.6 ? cut.lastIndexOf(" ") : max).replace(/[,.;:]$/, "") + "…";

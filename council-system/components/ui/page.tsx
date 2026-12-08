@@ -13,7 +13,7 @@ export function PageHeader({ title, sub, back, actions }: {
   return (
     <div className="grid gap-1">
       {back && (
-        <Link href={back.href} className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-brand-strong print:hidden">
+        <Link href={back.href} className="-my-3 inline-flex min-h-11 w-fit items-center gap-1 text-sm font-semibold text-brand-strong print:hidden">
           <ChevronLeft className="size-4" aria-hidden /> {back.label}
         </Link>
       )}
