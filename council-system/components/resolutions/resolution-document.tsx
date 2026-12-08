@@ -24,12 +24,12 @@ function Signer({ name, role }: { name: string; role: string }) {
 // The letterhead comes in rendered (it reads server config), so the editor can show this as a live preview.
 export function ResolutionDocument({ header, r }: { header: React.ReactNode; r: ResolutionDoc }) {
   return (
-    <div className="rounded-2xl bg-surface p-3 sm:p-6 print:bg-transparent print:p-0">
-    <article className="mx-auto max-w-3xl bg-white p-6 font-serif text-[13px] leading-relaxed text-neutral-900 shadow-sm print:p-0 print:shadow-none">
+    <div className="rounded-2xl bg-surface sm:p-6 print:bg-transparent print:p-0">
+    <article className="mx-auto max-w-3xl rounded-2xl bg-white p-4 font-serif sm:rounded-none sm:p-6 text-[13px] leading-relaxed text-neutral-900 shadow-sm print:p-0 print:shadow-none">
       {header}
       <h2 className="mb-5 text-center text-sm font-bold uppercase">{r.title}</h2>
 
-      <div className="grid gap-3 text-justify">
+      <div className="grid gap-3 sm:text-justify print:text-justify">
         {r.whereas.map((c, i) => (
           <p key={`w${i}`} className="indent-10">
             <strong>{whereasPrefix()}</strong>

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { matchesResolution, resolutionNo } from "@/lib/resolutions";
+import { formatDate } from "@/lib/format";
+import { matchesResolution } from "@/lib/resolutions";
 import { Chip, IconTile, List, Row } from "@/components/dashboard/parts";
 import { SearchField } from "@/components/ui/search-field";
 import { ScrollText } from "lucide-react";
@@ -43,8 +44,8 @@ export function ResolutionArchive({ rows, staff }: { rows: Row[]; staff: boolean
             <Row
               icon={<IconTile icon={ScrollText} tone={r.status === "approved" ? "paid" : "brand"} />}
               title={r.title || "Untitled"}
-              sub={resolutionNo(r.number, r.series_year)}
-              end={staff && <Chip tone={tone[r.status as keyof typeof tone] ?? "muted"}><span className="capitalize">{r.status}</span></Chip>}
+              sub={[`No. ${String(r.number).padStart(3, "0")}-${r.series_year}`, r.status !== "draft" && r.approved_date && `Approved ${formatDate(r.approved_date)}`].filter(Boolean).join(" · ")}
+              end={(staff || r.status === "archived") && <Chip tone={tone[r.status as keyof typeof tone] ?? "muted"}><span className="capitalize">{r.status}</span></Chip>}
             />
           </Link>
         ))}

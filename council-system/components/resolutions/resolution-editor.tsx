@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { saveResolution, setResolutionStatus, type ResolutionDraft } from "@/app/(app)/resolutions/actions";
 import type { ActionState } from "@/lib/form";
 import { approvalProblem, resolvedPrefix, whereasPrefix } from "@/lib/resolutions";
@@ -10,6 +10,7 @@ import { FormStatus } from "@/components/ui/form-status";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Panel } from "@/components/ui/page";
+import { useLeaveWarning } from "@/components/ui/use-leave-warning";
 import { Pencil } from "lucide-react";
 
 const area = "min-h-20 w-full rounded-xl border border-input bg-transparent px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
@@ -70,13 +71,7 @@ export function ResolutionEditor({ id, no, header, placeHint, initial }: {
   const setOfficer = (i: number, o: Partial<(typeof sig.officers)[number]>) => setSig({ officers: sig.officers.map((x, k) => (k === i ? { ...x, ...o } : x)) });
   const dirty = JSON.stringify(d) !== JSON.stringify(saved);
 
-  // Closing the tab or reloading with unsaved text asks first.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useLeaveWarning(dirty, "This draft has unsaved changes. Leave without saving?");
 
   const save = async () => {
     const res = await saveResolution(id, d);

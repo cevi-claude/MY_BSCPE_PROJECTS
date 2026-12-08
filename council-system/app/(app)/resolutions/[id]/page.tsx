@@ -23,6 +23,10 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound(); // also what members get for drafts (RLS hides them)
+  // Expenses that cite this resolution: reopening it means rewriting what they rely on.
+  const { count: cited } = role === "admin" && data.status !== "draft"
+    ? await supabase.from("expenses").select("id", { count: "exact", head: true }).eq("resolution_id", id)
+    : { count: 0 };
 
   const r = {
     ...data,
@@ -38,6 +42,8 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
 
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
+      {/* The letterhead already carries the number: the printout starts there. */}
+      <div className="print:hidden">
       <PageHeader
         back={{ href: "/resolutions", label: "Resolutions" }}
         title={resolutionNo(r.number, r.series_year)}
@@ -50,7 +56,7 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
               </ActionButton>
             )}
             {role === "admin" && !draft && (
-              <ActionButton action={setResolutionStatus.bind(null, r.id, "draft")} variant="outline" confirmText="Reopen as a draft? Members won't see it until it's approved again.">
+              <ActionButton action={setResolutionStatus.bind(null, r.id, "draft")} variant="outline" confirmText={`${cited ? `${cited} expense${cited === 1 ? " cites" : "s cite"} this resolution. ` : ""}Reopen as a draft? Members won't see it until it's approved again.`}>
                 Reopen as draft
               </ActionButton>
             )}
@@ -58,6 +64,7 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
           </>
         }
       />
+      </div>
 
       {staff && draft ? (
         <ResolutionEditor
