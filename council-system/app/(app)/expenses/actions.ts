@@ -2,7 +2,7 @@
 
 import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
-import { dbError, positiveMoney, text, todayManila, type ActionState } from "@/lib/form";
+import { dbError, optional, positiveMoney, text, todayManila, type ActionState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
@@ -33,13 +33,23 @@ export async function addExpense(_: ActionState, fd: FormData): Promise<ActionSt
 
   const { error } = await supabase
     .from("expenses")
-    .insert({ org_id: org.id, semester_id: semester.id, amount, description, date, receipt_path: receiptPath });
+    .insert({ org_id: org.id, semester_id: semester.id, amount, description, date, receipt_path: receiptPath, resolution_id: optional(fd, "resolution_id") });
   if (error) {
     if (receiptPath) await supabase.storage.from("receipts").remove([receiptPath]);
     return { error: dbError(error) };
   }
   refreshAll();
   return { ok: "Expense recorded." };
+}
+
+// Auditor certifies (not their own entries); admin un-certifies. Rules live in certify_expense().
+export async function certifyExpense(id: string, certify: boolean): Promise<ActionState> {
+  await requireRole("admin", "officer");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("certify_expense", { p_id: id, p_certify: certify });
+  if (error) return { error: dbError(error) };
+  refreshAll();
+  return { ok: certify ? "Certified." : "Certification removed." };
 }
 
 export async function deleteExpense(id: string): Promise<ActionState> {

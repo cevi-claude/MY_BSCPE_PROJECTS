@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/button";
 import { FormStatus } from "@/components/ui/form-status";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 
-export function ExpenseForm({ today }: { today: string }) {
+export type ResolutionOption = { id: string; label: string };
+
+export function ExpenseForm({ today, resolutions }: { today: string; resolutions: ResolutionOption[] }) {
   const [state, action, pending] = useActionState(addExpense, null);
   return (
     <form action={action} className="grid gap-3">
@@ -22,8 +25,15 @@ export function ExpenseForm({ today }: { today: string }) {
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="description">Description</Label>
-          <Input id="description" name="description" placeholder="e.g. Tarpaulin for CpE Week" required />
+          <Input id="description" name="description" placeholder="e.g. Tarpaulin for the general assembly" required />
         </div>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="resolution_id">Approved by resolution</Label>
+        <NativeSelect id="resolution_id" name="resolution_id" defaultValue="">
+          <option value="">None (small purchase)</option>
+          {resolutions.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+        </NativeSelect>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="receipt">Receipt photo (optional, image or PDF up to 4MB)</Label>

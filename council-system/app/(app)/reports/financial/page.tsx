@@ -31,7 +31,7 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
     await Promise.all([
       supabase.from("semesters").select("id, name, start_date, end_date").order("created_at", { ascending: false }),
       supabase.from("payments").select("amount, type, obligation:obligations(type)").eq("semester_id", semId),
-      supabase.from("expenses").select("id, date, description, amount").eq("semester_id", semId).order("date"),
+      supabase.from("expenses").select("id, date, description, amount, certified_at, resolution:resolutions(number, series_year)").eq("semester_id", semId).order("date"),
       supabase
         .from("events")
         .select("id, name, date, fines_generated, require_time_out, attendance(member_id, time_in, time_out)")
@@ -74,6 +74,10 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
     .filter((m) => m.active || perMember.has(m.id))
     .map((m) => ({ ...m, role: position.get(m.id) ?? "Member", ...(perMember.get(m.id) ?? { charged: 0, paid: 0, balance: 0 }) }));
 
+  const resNo = (r: unknown) => {
+    const x = r as { number: number; series_year: number } | null;
+    return x ? `${String(x.number).padStart(3, "0")}-${x.series_year}` : "";
+  };
   const holder = (word: string) => {
     const id = [...position.entries()].find(([, p]) => p.toLowerCase().includes(word))?.[0];
     return (members ?? []).find((m) => m.id === id)?.full_name ?? null;
@@ -146,26 +150,28 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
         actions={
           <ExportButtons
             filename={`${org.short_name} expenses ${semester?.name ?? ""}`}
-            columns={["Date", "Description", "Amount (PHP)"]}
-            rows={(expenses ?? []).map((e) => [e.date, e.description, peso(toCents(e.amount))])}
+            columns={["Date", "Description", "Resolution", "Certified", "Amount (PHP)"]}
+            rows={(expenses ?? []).map((e) => [e.date, e.description, resNo(e.resolution), e.certified_at ? "Yes" : "No", peso(toCents(e.amount))])}
           />
         }
       >
         <table className={reportTable}>
           <thead>
-            <tr><th>Date</th><th>Description</th><th className="text-right!">Amount</th></tr>
+            <tr><th>Date</th><th>Description</th><th>Res. No.</th><th>Certified</th><th className="text-right!">Amount</th></tr>
           </thead>
           <tbody>
             {(expenses ?? []).map((e) => (
               <tr key={e.id}>
                 <td className="whitespace-nowrap">{formatDate(e.date)}</td>
                 <td>{e.description}</td>
+                <td className="whitespace-nowrap">{resNo(e.resolution) || "—"}</td>
+                <td>{e.certified_at ? "✓" : "—"}</td>
                 <td className="text-right tabular-nums">{formatPeso(toCents(e.amount))}</td>
               </tr>
             ))}
-            {!expenses?.length && <tr><td colSpan={3} className="text-center text-neutral-500">No expenses recorded</td></tr>}
+            {!expenses?.length && <tr><td colSpan={5} className="text-center text-neutral-500">No expenses recorded</td></tr>}
             <tr className="bg-primary/10 font-bold">
-              <td colSpan={2}>Total expenses</td>
+              <td colSpan={4}>Total expenses</td>
               <td className="text-right tabular-nums">{formatPeso(totalExpenses)}</td>
             </tr>
           </tbody>

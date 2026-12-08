@@ -36,6 +36,7 @@ export default async function DashboardPage() {
   const [
     { data: sem }, { data: all }, { data: mine }, { count: eventCount }, { data: upcoming },
     { data: recentPay }, { data: recentExp }, { data: dueReminders }, { data: news }, { data: week }, { data: owing }, { data: people },
+    { data: auditor }, { count: toCertify },
   ] = await Promise.all([
     supabase.rpc("finance_summary", { p_semester: semester?.id ?? null }),
     supabase.rpc("finance_summary"),
@@ -49,6 +50,11 @@ export default async function DashboardPage() {
     staff ? supabase.from("payments").select("amount").gte("paid_at", weekAgo) : none,
     staff ? supabase.from("obligation_balances").select("id, member_id, type, description, remaining").gt("remaining", 0).order("remaining", { ascending: false }).limit(4) : none,
     staff ? supabase.from("members").select("id, full_name") : none,
+    staff ? supabase.rpc("is_auditor") : none,
+    staff
+      ? supabase.from("expenses").select("id", { count: "exact", head: true }).eq("semester_id", semester?.id ?? NO_SEMESTER)
+          .is("certified_at", null).or(`recorded_by.is.null,recorded_by.neq.${user.id}`)
+      : none,
   ]);
 
   const s = (sem ?? EMPTY) as Summary;
@@ -169,6 +175,19 @@ export default async function DashboardPage() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="grid content-start gap-5">
+          {!!auditor && !!toCertify && (
+            <Section title="To certify" href="/expenses" linkLabel="Expenses">
+              <List>
+                <Link href="/expenses" className="block hover:bg-surface">
+                  <Row
+                    icon={<IconTile icon={ArrowUpRight} tone="owed" />}
+                    title={`${toCertify} expense${toCertify === 1 ? "" : "s"} waiting for your check`}
+                    sub="As Auditor, certify each one is correct"
+                  />
+                </Link>
+              </List>
+            </Section>
+          )}
           {!!dueReminders?.length && (
             <Section title="Post today" href="/reminders" linkLabel="Reminders">
               <List>
