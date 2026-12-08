@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { saveAnnouncement } from "@/app/(app)/announcements/actions";
 import { fbCaption, gcCaption, type CaptionEvent } from "@/lib/captions";
+import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { FormStatus } from "@/components/ui/form-status";
@@ -27,6 +28,8 @@ export function AnnouncementForm({
   const [title, setTitle] = useState(announcement?.title ?? "");
   const [body, setBody] = useState(announcement?.body ?? "");
   const [eventId, setEventId] = useState(announcement?.event_id ?? "");
+  const [status, setStatus] = useState(announcement?.status ?? "draft");
+  const label = status === "draft" ? "Save draft" : announcement?.status === "published" ? "Save" : "Publish";
   const event = events.find((e) => e.id === eventId) ?? null;
   const captions = [
     ["Facebook Page", fbCaption({ title, body, orgShort, event })],
@@ -49,7 +52,7 @@ export function AnnouncementForm({
             rows={8}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            className="rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="rounded-xl border border-input bg-transparent px-3 py-2 text-base outline-none md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -58,20 +61,20 @@ export function AnnouncementForm({
             <NativeSelect id="event_id" name="event_id" value={eventId} onChange={(e) => setEventId(e.target.value)}>
               <option value="">None</option>
               {events.map((e) => (
-                <option key={e.id} value={e.id}>{e.name} ({e.date})</option>
+                <option key={e.id} value={e.id}>{e.name} · {formatDate(e.date)}</option>
               ))}
             </NativeSelect>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="status">Status</Label>
-            <NativeSelect id="status" name="status" defaultValue={announcement?.status ?? "draft"}>
+            <NativeSelect id="status" name="status" value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="draft">Draft (officers only)</option>
               <option value="published">Published (members see it)</option>
             </NativeSelect>
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={pending}>{pending ? "Saving…" : announcement ? "Save" : "Create"}</Button>
+          <Button type="submit" disabled={pending}>{pending ? "Saving…" : label}</Button>
           <FormStatus state={state} />
         </div>
       </form>

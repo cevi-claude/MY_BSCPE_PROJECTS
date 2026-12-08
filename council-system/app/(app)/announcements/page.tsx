@@ -37,11 +37,10 @@ export default async function AnnouncementsPage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] leading-snug font-bold">{a.title}</p>
                   <p className="text-sm text-muted-foreground">
-                    {formatDate(a.created_at)}
-                    {ev && ` · ${ev.name}, ${formatDate(ev.date)}`}
+                    {ev ? `${ev.name} · ${formatDate(ev.date)}` : formatDate(a.created_at)}
                   </p>
                 </div>
-                {staff && <Chip tone={a.status === "draft" ? "brand" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
+                {staff && <Chip tone={a.status === "draft" ? "muted" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
               </div>
               {a.body && <p className={`mt-3 text-sm whitespace-pre-line ${staff ? "line-clamp-2" : ""}`}>{a.body}</p>}
             </>

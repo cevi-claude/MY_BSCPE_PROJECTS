@@ -9,7 +9,6 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
     <Button
       type="button"
       variant="outline"
-      size="sm"
       onClick={async () => {
         await navigator.clipboard.writeText(text);
         setCopied(true);

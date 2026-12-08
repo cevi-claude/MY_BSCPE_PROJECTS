@@ -121,7 +121,7 @@ export function DateTile({ date }: { date: string }) {
   );
 }
 
-export function Chip({ tone, children }: { tone: "owed" | "paid" | "brand"; children: React.ReactNode }) {
-  const cls = { owed: "bg-owed-soft text-owed", paid: "bg-paid-soft text-paid", brand: "bg-brand-soft text-brand-strong" }[tone];
+export function Chip({ tone, children }: { tone: "owed" | "paid" | "brand" | "muted"; children: React.ReactNode }) {
+  const cls = { owed: "bg-owed-soft text-owed", paid: "bg-paid-soft text-paid", brand: "bg-brand-soft text-brand-strong", muted: "bg-muted text-muted-foreground" }[tone];
   return <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${cls}`}>{children}</span>;
 }

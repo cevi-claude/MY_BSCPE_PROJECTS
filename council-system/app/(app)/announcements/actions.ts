@@ -71,11 +71,17 @@ export async function scheduleReminders(_: ActionState, fd: FormData): Promise<A
   const upcoming = rows.filter((r) => r.due_date >= today);
   if (!upcoming.length) return { error: "All those dates have already passed." };
 
-  const { error } = await supabase.from("reminders").insert(upcoming);
+  const { data: added, error } = await supabase
+    .from("reminders")
+    .upsert(upcoming, { onConflict: "announcement_id,platform,due_date", ignoreDuplicates: true })
+    .select("id");
   if (error) return { error: dbError(error) };
   refreshAll();
-  const skipped = rows.length - upcoming.length;
-  return { ok: `Scheduled ${upcoming.length} reminder${upcoming.length === 1 ? "" : "s"}${skipped ? ` (${skipped} already past, skipped)` : ""}.` };
+  const n = added?.length ?? 0;
+  const past = rows.length - upcoming.length;
+  const dupes = upcoming.length - n;
+  const notes = [past && `${past} already past`, dupes && `${dupes} already scheduled`].filter(Boolean).join(", ");
+  return { ok: `Scheduled ${n} reminder${n === 1 ? "" : "s"}${notes ? ` (skipped ${notes})` : ""}.` };
 }
 
 export async function setReminderStatus(id: string, status: "pending" | "posted" | "skipped") {

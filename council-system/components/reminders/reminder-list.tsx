@@ -17,7 +17,7 @@ export type Reminder = {
 // Copy the caption, post it yourself, then mark it. The system never posts to Facebook.
 export function ReminderList({ reminders, today, showEvent = true }: { reminders: Reminder[]; today: string; showEvent?: boolean }) {
   if (!reminders.length) return <p className="rounded-2xl border bg-card px-4 py-5 text-center text-sm text-muted-foreground">No reminders.</p>;
-  const ghost = "min-h-9 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-muted";
+  const ghost = "min-h-11 rounded-lg px-3 text-sm font-semibold text-muted-foreground hover:bg-muted";
   return (
     <div className="divide-y overflow-hidden rounded-2xl border bg-card">
       {reminders.map((r) => {
@@ -57,7 +57,7 @@ export function ReminderList({ reminders, today, showEvent = true }: { reminders
                 <div className="flex flex-wrap items-center gap-1.5">
                   <CopyButton text={r.caption} />
                   <form action={setReminderStatus.bind(null, r.id, "posted")}>
-                    <button type="submit" className="min-h-9 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground">Mark posted</button>
+                    <button type="submit" className="min-h-11 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground">Mark posted</button>
                   </form>
                   <form action={setReminderStatus.bind(null, r.id, "skipped")}>
                     <button type="submit" className={ghost}>Skip</button>

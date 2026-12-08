@@ -28,13 +28,15 @@ export default async function AnnouncementPage({ params }: PageProps<"/announcem
     supabase.from("reminders").select("platform").limit(200),
   ]);
   if (!a) notFound();
+  const today = todayManila();
+  const event = (events ?? []).find((e) => e.id === a.event_id);
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
       <PageHeader
         back={{ href: "/announcements", label: "Announcements" }}
         title={a.title}
-        sub={<Chip tone={a.status === "draft" ? "brand" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
+        sub={<Chip tone={a.status === "draft" ? "muted" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
       />
 
       <Card>
@@ -42,14 +44,16 @@ export default async function AnnouncementPage({ params }: PageProps<"/announcem
       </Card>
 
       <Section title="Posting reminders">
-        {a.event_id ? (
+        {!a.event_id ? (
+          <p className="text-sm text-muted-foreground">Pick a related event and save to schedule reminders before it.</p>
+        ) : event && event.date < today ? (
+          <p className="text-sm text-muted-foreground">{event.name} has passed, so there are no reminders left to schedule.</p>
+        ) : (
           <Panel label="Schedule reminders" icon={CalendarPlus} variant="soft">
             <ScheduleForm announcementId={a.id} knownPlatforms={(platforms ?? []).map((p) => p.platform)} />
           </Panel>
-        ) : (
-          <p className="text-sm text-muted-foreground">Pick a related event and save to schedule reminders before it.</p>
         )}
-        <ReminderList reminders={(reminders ?? []) as unknown as Reminder[]} today={todayManila()} showEvent={false} />
+        <ReminderList reminders={(reminders ?? []) as unknown as Reminder[]} today={today} showEvent={false} />
       </Section>
 
       {role === "admin" && (
