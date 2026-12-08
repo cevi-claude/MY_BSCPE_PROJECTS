@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SemesterChips } from "@/components/reports/semester-chips";
 import { requireRole } from "@/lib/auth";
 import { isPresent } from "@/lib/attendance";
 import { formatDate, formatPeso, toCents } from "@/lib/format";
@@ -85,20 +86,11 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
   const title = `Financial Report · ${semester?.name ?? "No semester"}`;
 
   return (
-    <div className="mx-auto grid max-w-4xl text-neutral-900">
+    <div className="mx-auto grid max-w-4xl grid-cols-1 text-neutral-900">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Link href="/reports" className="text-muted-foreground hover:underline">← Reports</Link>
-          {(semesters ?? []).map((s) => (
-            <Link
-              key={s.id}
-              href={`/reports/financial?semester=${s.id}`}
-              aria-current={s.id === semId ? "page" : undefined}
-              className="rounded-full border px-3 py-0.5 aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
-            >
-              {s.name}
-            </Link>
-          ))}
+          <SemesterChips path="/reports/financial" semesters={semesters ?? []} current={semId} />
         </div>
         <PrintButton />
       </div>
@@ -109,12 +101,12 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
         subtitle={semester?.start_date && semester.end_date ? `${formatDate(semester.start_date)} – ${formatDate(semester.end_date)}` : undefined}
       />
 
-      <div className="grid grid-cols-4 gap-2 rounded-lg border border-primary/30 bg-primary/5 p-4 text-center">
+      <div className="grid grid-cols-2 gap-2 rounded-lg sm:grid-cols-4 print:grid-cols-4 border border-primary/30 bg-primary/5 p-4 text-center">
         {[
           ["Total income", totalIncome],
           ["Total expenses", totalExpenses],
           ["Net balance", totalIncome - totalExpenses],
-          ["Unpaid balances", unpaid],
+          ["Unpaid this semester", unpaid],
         ].map(([label, cents]) => (
           <div key={label as string}>
             <p className="text-lg font-extrabold tabular-nums">{formatPeso(cents as number)}</p>

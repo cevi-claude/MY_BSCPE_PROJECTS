@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { formatPeso, toCents } from "@/lib/format";
@@ -35,12 +36,13 @@ export default async function UnpaidReportPage() {
     })
     .sort((a, b) => (a.section ?? "").localeCompare(b.section ?? "") || a.full_name.localeCompare(b.full_name));
   const grand = rows.reduce((s, r) => s + r.total, 0);
+  const sections = Map.groupBy(rows, (r) => r.section || "No section");
 
   return (
-    <div className="mx-auto grid max-w-4xl text-neutral-900">
+    <div className="mx-auto grid max-w-4xl grid-cols-1 text-neutral-900">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Link href="/reports" className="text-sm text-muted-foreground hover:underline">← Reports</Link>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <ExportButtons
             filename={`${org.short_name} unpaid balances`}
             columns={["Name", "ID Number", "Section", "Dues (PHP)", "Fines (PHP)", "Collectibles (PHP)", "Total (PHP)"]}
@@ -62,14 +64,24 @@ export default async function UnpaidReportPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td>{r.full_name}</td>
-                <td>{r.id_number}</td>
-                <td>{r.section}</td>
-                {TYPES.map((t) => <td key={t} className="text-right tabular-nums">{r[t] ? formatPeso(r[t]) : ""}</td>)}
-                <td className="text-right font-semibold tabular-nums">{formatPeso(r.total)}</td>
-              </tr>
+            {[...sections].map(([section, list]) => (
+              <Fragment key={section}>
+                <tr className="bg-neutral-100 font-bold"><td colSpan={7}>{section} ({list.length})</td></tr>
+                {list.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.full_name}</td>
+                    <td>{r.id_number}</td>
+                    <td>{r.section}</td>
+                    {TYPES.map((t) => <td key={t} className="text-right tabular-nums">{r[t] ? formatPeso(r[t]) : ""}</td>)}
+                    <td className="text-right font-semibold tabular-nums">{formatPeso(r.total)}</td>
+                  </tr>
+                ))}
+                <tr className="font-semibold">
+                  <td colSpan={3} className="text-right">Subtotal, {section}</td>
+                  {TYPES.map((t) => <td key={t} className="text-right tabular-nums">{formatPeso(list.reduce((s, r) => s + r[t], 0))}</td>)}
+                  <td className="text-right tabular-nums">{formatPeso(list.reduce((s, r) => s + r.total, 0))}</td>
+                </tr>
+              </Fragment>
             ))}
             {rows.length === 0 && <tr><td colSpan={7} className="text-center text-neutral-500">Everyone is paid up.</td></tr>}
             <tr className="bg-primary/10 font-bold">

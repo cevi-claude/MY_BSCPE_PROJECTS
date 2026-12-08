@@ -8,12 +8,12 @@ export function Letterhead({ org, title, subtitle, stamp = true }: { org: Org; t
   const logo = (path: string | null) =>
     path ? (
       // eslint-disable-next-line @next/next/no-img-element -- small public logo; must print reliably
-      <img src={logoUrl(path)!} alt="" className="size-20 object-contain print:size-[70px]" />
+      <img src={logoUrl(path)!} alt="" className="size-14 object-contain sm:size-20 print:size-[70px]" />
     ) : (
-      <div className="size-20" />
+      <div className="size-14 sm:size-20" />
     );
   return (
-    <header className="mb-5 flex items-center justify-center gap-5 border-b-[3px] border-primary pb-4 text-center">
+    <header className="mb-5 flex items-center justify-center gap-3 border-b-[3px] sm:gap-5 border-primary pb-4 text-center">
       {logo(org.primary_logo_path)}
       <div className="text-primary">
         <p className="text-sm font-bold uppercase tracking-wide">{org.school_name}</p>
@@ -51,7 +51,8 @@ export function ReportSection({ title, actions, children }: { title: string; act
         <h2 className="text-sm font-bold text-primary">{title}</h2>
         {actions}
       </div>
-      {children}
+      {/* On a phone a wide table scrolls by itself instead of widening the page. */}
+      <div className="overflow-x-auto print:overflow-visible">{children}</div>
     </section>
   );
 }
