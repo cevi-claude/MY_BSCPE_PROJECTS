@@ -1,13 +1,16 @@
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
+import { isLate, isPresent, noTimeOut } from "@/lib/attendance";
 import { formatDate, formatPeso, toCents } from "@/lib/format";
+import { todayManila } from "@/lib/form";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ChargeForm } from "@/components/finance/charge-form";
 import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards";
 import { MemberForm, type MemberFields } from "@/components/members/member-form";
-import { Chip, Hero, IconTile, Initials, List, Row, Section } from "@/components/dashboard/parts";
+import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Section } from "@/components/dashboard/parts";
 import { PageHeader, Panel } from "@/components/ui/page";
-import { HandHeart, Pencil, Plus } from "lucide-react";
+import { ChevronRight, HandHeart, Pencil, Plus } from "lucide-react";
 
 export const instant = false;
 
@@ -16,15 +19,20 @@ const unpaidLabel = (n: number) => `${n} unpaid ${n === 1 ? "item" : "items"}`;
 type Term = { position: string; semester: { name: string; is_active: boolean } | null };
 
 export default async function MemberPage({ params }: PageProps<"/members/[id]">) {
-  const { role } = await requireRole("admin", "officer", "adviser");
+  const { role, semester } = await requireRole("admin", "officer", "adviser");
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: member }, { data: terms }, { data: balances }, { data: contributions }] = await Promise.all([
+  const [{ data: member }, { data: terms }, { data: balances }, { data: contributions }, { data: account }, { data: events }, { data: attendance }] = await Promise.all([
     supabase.from("members").select("id, id_number, full_name, section, year_level, email, active").eq("id", id).maybeSingle(),
     supabase.from("officer_terms").select("position, semester:semesters(name, is_active)").eq("member_id", id),
     supabase.from("obligation_balances").select("*").eq("member_id", id).order("created_at"),
     supabase.from("payments").select("id, amount, paid_at, description").eq("member_id", id).eq("type", "contribution").order("paid_at"),
+    supabase.from("profiles").select("id").eq("member_id", id).limit(1),
+    semester
+      ? supabase.from("events").select("id, name, date, require_time_out, late_after").eq("semester_id", semester.id).order("date", { ascending: false })
+      : Promise.resolve({ data: [] }),
+    supabase.from("attendance").select("event_id, time_in, time_out, source").eq("member_id", id),
   ]);
   if (!member) notFound();
 
@@ -33,6 +41,18 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
 
   const owed = rows.length ? balance : null;
   const termList = (terms ?? []) as unknown as Term[];
+  const signedUp = !!account?.length;
+  const today = todayManila();
+  const att = new Map((attendance ?? []).map((a) => [a.event_id as string, a]));
+  const attendanceRows = (events ?? []).map((e) => {
+    const a = att.get(e.id);
+    const [label, tone] =
+      e.date > today ? ["Upcoming", "muted"]
+      : isPresent(a, e.require_time_out) ? [isLate(a, e.date, e.late_after) ? "Present, late" : "Present", "paid"]
+      : noTimeOut(a, e.require_time_out) ? ["No Time Out", "owed"]
+      : ["Absent", "owed"];
+    return { ...e, label, tone: tone as "muted" | "paid" | "owed" };
+  });
 
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
@@ -41,16 +61,15 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
         title={<span className="flex items-center gap-3"><Initials name={member.full_name} /><span className="min-w-0">{member.full_name}</span></span>}
         sub={[member.id_number, member.section, member.year_level, member.email].filter(Boolean).join(" · ")}
       />
-      {(!member.active || termList.length > 0) && (
-        <div className="flex flex-wrap gap-1.5">
-          {!member.active && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold text-muted-foreground">Inactive</span>}
+      <div className="flex flex-wrap gap-1.5">
+          {!member.active && <Chip tone="muted">Inactive</Chip>}
+          <Chip tone={signedUp ? "paid" : "muted"}>{signedUp ? "Signed up" : member.email ? "Not signed up yet" : "No email, can't sign in"}</Chip>
           {termList.map((t) => (
             <Chip key={t.semester?.name} tone="brand">
               {t.position} · {t.semester?.name}{t.semester?.is_active ? " (current)" : ""}
             </Chip>
           ))}
-        </div>
-      )}
+      </div>
 
       {owed !== null && (
         owed > 0
@@ -61,6 +80,22 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
       <Section title="Ledger">
         <ChargeCards rows={rows} canPay={role !== "adviser"} canDelete={role === "admin"} />
       </Section>
+
+      {semester && (
+        <Section title={`Attendance · ${semester.name}`}>
+          <List empty="No events this semester yet.">
+            {attendanceRows.map((e) => (
+              <Link key={e.id} href={`/events/${e.id}`} className="block hover:bg-surface">
+                <Row
+                  icon={<DateTile date={e.date} />}
+                  title={e.name}
+                  end={<span className="flex items-center gap-2"><Chip tone={e.tone}>{e.label}</Chip><ChevronRight className="size-4 text-muted-foreground" aria-hidden /></span>}
+                />
+              </Link>
+            ))}
+          </List>
+        </Section>
+      )}
 
       {!!contributions?.length && (
         <Section title="Contributions">

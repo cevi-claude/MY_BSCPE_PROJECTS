@@ -33,7 +33,8 @@ export async function saveMember(_: ActionState, fd: FormData): Promise<ActionSt
 export type RosterRow = { id_number: string; full_name: string; section: string | null; year_level: string | null; email?: string | null };
 
 // Upsert by ID number: new IDs are added, existing ones updated. Re-validated here, never trust the client.
-export async function importMembers(rows: RosterRow[]): Promise<ActionState> {
+// deactivateMissing: the file is the whole roster, so everyone in it is active and active members not in it aren't.
+export async function importMembers(rows: RosterRow[], deactivateMissing = false): Promise<ActionState> {
   const { org } = await requireRole("admin", "officer");
   if (!Array.isArray(rows) || rows.length === 0) return { error: "Nothing to import." };
   if (rows.length > 5000) return { error: "Import at most 5,000 rows at a time." };
@@ -47,6 +48,7 @@ export async function importMembers(rows: RosterRow[]): Promise<ActionState> {
     section: clean(r.section),
     year_level: clean(r.year_level),
     ...(hasEmail ? { email: clean(r.email)?.toLowerCase() ?? null } : {}),
+    ...(deactivateMissing ? { active: true } : {}),
   }));
   if (payload.some((r) => !r.id_number || !r.full_name)) return { error: "Every row needs an ID number and a name." };
   if (new Set(payload.map((r) => r.id_number)).size !== payload.length) return { error: "The file has duplicate ID numbers." };
@@ -54,6 +56,18 @@ export async function importMembers(rows: RosterRow[]): Promise<ActionState> {
   const supabase = await createClient();
   const { error } = await supabase.from("members").upsert(payload, { onConflict: "org_id,id_number" });
   if (error) return { error: dbError(error) };
+
+  let off = 0;
+  if (deactivateMissing) {
+    const inFile = new Set(payload.map((r) => r.id_number));
+    const { data: current } = await supabase.from("members").select("id, id_number").eq("active", true);
+    const missing = (current ?? []).filter((m) => !inFile.has(m.id_number)).map((m) => m.id);
+    if (missing.length) {
+      const { error: e2 } = await supabase.from("members").update({ active: false }).in("id", missing);
+      if (e2) return { error: `Imported, but couldn't mark the others inactive: ${dbError(e2)}` };
+    }
+    off = missing.length;
+  }
   refreshAll();
-  return { ok: `Imported ${payload.length} members.` };
+  return { ok: `Imported ${payload.length} members.${off ? ` Marked ${off} inactive.` : ""}` };
 }

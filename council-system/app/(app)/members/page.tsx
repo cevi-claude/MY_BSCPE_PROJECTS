@@ -34,8 +34,8 @@ export default async function MembersPage() {
           <>
             <ExportButtons
               filename={`${org.short_name} roster`}
-              columns={["ID Number", "Name", "Section", "Year Level", "Email", "Status"]}
-              rows={(members ?? []).map((m) => [m.id_number, m.full_name, m.section, m.year_level, m.email, m.active ? "Active" : "Inactive"])}
+              columns={["ID Number", "Name", "Section", "Year Level", "Email", "Position", "Status", "Balance (PHP)"]}
+              rows={roster.map((m) => [m.id_number, m.full_name, m.section, m.year_level, m.email, m.position ?? "", m.active ? "Active" : "Inactive", m.owedCents / 100])}
             />
             {role !== "adviser" && <LinkButton href="/members/import" icon={Upload}>Import CSV</LinkButton>}
           </>

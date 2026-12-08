@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { saveMember } from "@/app/(app)/members/actions";
 import { Button } from "@/components/ui/button";
+import { FormStatus } from "@/components/ui/form-status";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -37,14 +38,17 @@ export function MemberForm({ member }: { member?: MemberFields }) {
         {f("email", "Email (lets them sign in)", { type: "email" })}
       </div>
       {member && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="active" defaultChecked={member.active} /> Active
+        <label className="flex min-h-11 items-start gap-3 text-sm">
+          <input type="checkbox" name="active" defaultChecked={member.active} className="mt-0.5 size-5 flex-none accent-primary" />
+          <span>
+            <span className="font-semibold">Active</span>
+            <span className="block text-muted-foreground">Inactive members aren&rsquo;t fined or counted at events. Their records stay.</span>
+          </span>
         </label>
       )}
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : member ? "Save" : "Add member"}</Button>
-        {state?.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-        {state?.ok && <p role="status" className="text-sm text-muted-foreground">{state.ok}</p>}
+        <FormStatus state={state} />
       </div>
     </form>
   );
