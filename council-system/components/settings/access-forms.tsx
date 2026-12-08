@@ -34,12 +34,12 @@ export function InviteForm() {
 }
 
 // Account role for one person. Officer isn't here: it comes from holding a position this semester.
-export function RoleForm({ id, role, label }: { id: string; role: string; label: string }) {
+export function RoleForm({ id, role, label, officer }: { id: string; role: string; label: string; officer: boolean }) {
   const [state, action, pending] = useActionState(setAccess.bind(null, id), null);
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <NativeSelect name="role" defaultValue={role} aria-label={`Access for ${label}`} className="w-auto">
-        <option value="member">Member</option>
+        <option value="member">{officer ? "Officer (from position)" : "Member"}</option>
         <option value="adviser">Adviser (view only)</option>
         <option value="admin">Admin</option>
       </NativeSelect>
