@@ -33,7 +33,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
       .select("id, name, date, venue, description, officer_fine, member_fine, require_time_out, half_fine_no_time_out, late_after, late_fine, fines_generated, locked, semester_id")
       .eq("id", id)
       .maybeSingle(),
-    supabase.from("members").select("id, id_number, full_name, section").eq("active", true).order("full_name"),
+    supabase.from("members").select("id, id_number, full_name, section, active").order("full_name"),
     supabase.from("officer_terms").select("member_id, position, semester_id"),
     supabase.from("attendance").select("member_id, time_in, time_out, source").eq("event_id", id),
     supabase.from("obligation_balances").select("amount, paid").eq("event_id", id).eq("type", "fine"),
@@ -44,7 +44,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
     (terms ?? []).filter((t) => t.semester_id === event.semester_id).map((t) => [t.member_id as string, t.position as string]),
   );
   const att = new Map((attendance ?? []).map((a) => [a.member_id as string, a]));
-  const people = (roster ?? []).map((m) => {
+  // Active roster, plus anyone who attended and has been made inactive since.
+  const people = (roster ?? []).filter((m) => m.active || att.has(m.id)).map((m) => {
     const a = att.get(m.id);
     const present = isPresent(a, event.require_time_out);
     return { ...m, a, present, partial: !!a?.time_in && !present, late: isLate(a, event.date, event.late_after), position: position.get(m.id) ?? null };
@@ -59,7 +60,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const officerRate = toCents(event.officer_fine);
   const memberRate = toCents(event.member_fine);
   const lateRate = toCents(event.late_fine);
-  const due = people.map((p) => fineCents(p.a, event, p.position ? officerRate : memberRate, lateRate)).filter((c) => c > 0);
+  // Fines go to active members only, as in generate_event_fines().
+  const due = people.filter((p) => p.active).map((p) => fineCents(p.a, event, p.position ? officerRate : memberRate, lateRate)).filter((c) => c > 0);
   const preview = due.length;
   const previewTotal = due.reduce((s, c) => s + c, 0);
   const fineTotal = (fines ?? []).reduce((s, f) => s + toCents(f.amount), 0);
@@ -71,7 +73,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
     : null;
 
   const toPerson = (p: (typeof people)[number], detail: string | null): CheckinPerson => ({
-    id: p.id, full_name: p.full_name, id_number: p.id_number, detail, present: p.present, partial: p.partial, late: p.late,
+    id: p.id, full_name: p.full_name, id_number: p.id_number, detail: p.active ? detail : [detail, "inactive"].filter(Boolean).join(" · "), present: p.present, partial: p.partial, late: p.late,
   });
 
   const present = (n: number, of: number) => (
@@ -132,7 +134,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
             key={k}
             href={`/events/${event.id}?tab=${k}`}
             aria-current={k === tab ? "page" : undefined}
-            className="flex min-h-10 flex-1 items-center justify-center rounded-xl px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+            className="flex min-h-11 flex-1 items-center justify-center rounded-xl px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
           >
             {TABS[k]}
             {k === "officers" && ` (${officers.length})`}
@@ -156,7 +158,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
             eventDate={event.date}
             requireTimeOut={event.require_time_out}
             lateAfter={event.late_after}
-            roster={(roster ?? []).map(({ id, id_number, full_name }) => ({ id, id_number, full_name }))}
+            roster={(roster ?? []).filter((m) => m.active).map(({ id, id_number, full_name }) => ({ id, id_number, full_name }))}
           />
         ))}
 

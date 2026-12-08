@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { saveEvent } from "@/app/(app)/events/actions";
 import { Button } from "@/components/ui/button";
 import { FormStatus } from "@/components/ui/form-status";
@@ -25,6 +25,7 @@ export type EventFields = {
 export function EventForm({ event, defaults }: { event?: EventFields; defaults: { officer_fine: number; member_fine: number; date: string } }) {
   const [state, action, pending] = useActionState(saveEvent, null);
   const v = event ?? { ...defaults, name: "", venue: "", description: "", require_time_out: false, half_fine_no_time_out: false, late_after: null, late_fine: 0 };
+  const [timeOut, setTimeOut] = useState(v.require_time_out);
 
   return (
     <form action={action} className="grid gap-3">
@@ -45,7 +46,13 @@ export function EventForm({ event, defaults }: { event?: EventFields; defaults: 
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="description">Description</Label>
-        <Input id="description" name="description" defaultValue={v.description ?? ""} />
+        <textarea
+          id="description"
+          name="description"
+          rows={3}
+          defaultValue={v.description ?? ""}
+          className="rounded-xl border border-input bg-transparent px-3 py-2 text-base outline-none md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
@@ -69,13 +76,13 @@ export function EventForm({ event, defaults }: { event?: EventFields; defaults: 
           <p className="text-xs text-muted-foreground">Added to anything else they owe for this event. 0 = no fine.</p>
         </div>
       </div>
-      <fieldset className="grid gap-2 text-sm">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="require_time_out" defaultChecked={v.require_time_out} className="size-4" />
+      <fieldset className="grid text-sm">
+        <label className="flex min-h-11 items-center gap-3">
+          <input type="checkbox" name="require_time_out" checked={timeOut} onChange={(e) => setTimeOut(e.target.checked)} className="size-5 flex-none accent-primary" />
           Time Out required
         </label>
-        <label className="flex items-center gap-2 pl-6">
-          <input type="checkbox" name="half_fine_no_time_out" defaultChecked={v.half_fine_no_time_out} className="size-4" />
+        <label className="flex min-h-11 items-center gap-3 pl-8 has-disabled:text-muted-foreground">
+          <input type="checkbox" name="half_fine_no_time_out" defaultChecked={v.half_fine_no_time_out} disabled={!timeOut} className="size-5 flex-none accent-primary" />
           Half fine if Time Out is missing (otherwise it counts as absent)
         </label>
       </fieldset>

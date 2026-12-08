@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { saveManualAttendance } from "@/app/(app)/events/actions";
 import { normName } from "@/lib/attendance";
 import { FormStatus } from "@/components/ui/form-status";
@@ -22,6 +22,30 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
   const [checked, setChecked] = useState(() => new Set(people.filter((p) => p.present).map((p) => p.id)));
   const [q, setQ] = useState("");
   const needle = normName(q);
+  const matches = (p: CheckinPerson) => !needle || normName(`${p.full_name} ${p.id_number}`).includes(needle);
+  const shownIds = people.filter(matches).map((p) => p.id);
+  // Saved = what the server says now; after a save the page refreshes and this catches up.
+  const saved = new Set(people.filter((p) => p.present).map((p) => p.id));
+  const dirty = checked.size !== saved.size || [...checked].some((id) => !saved.has(id));
+
+  // Ticks live only in this form: warn before a link, a tab switch, or closing the page throws them away.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]");
+      if (a && !confirm("You have unsaved attendance. Leave without saving?")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [dirty]);
   const toggle = (id: string, on: boolean) =>
     setChecked((s) => {
       const n = new Set(s);
@@ -37,8 +61,12 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
         <SearchField value={q} onChange={setQ} placeholder="Search name or ID" label="Search attendance" className="min-w-48 flex-1 sm:max-w-xs" />
         {!locked && (
           <>
-            <button type="button" className="min-h-11 rounded-xl border bg-card px-4 text-sm font-semibold" onClick={() => setChecked(new Set(people.map((p) => p.id)))}>Check all</button>
-            <button type="button" className="min-h-11 rounded-xl border bg-card px-4 text-sm font-semibold" onClick={() => setChecked(new Set())}>Clear</button>
+            <button type="button" className="min-h-11 rounded-xl border bg-card px-4 text-sm font-semibold" onClick={() => setChecked((s) => new Set([...s, ...shownIds]))}>
+              {needle ? `Check ${shownIds.length} shown` : "Check all"}
+            </button>
+            <button type="button" className="min-h-11 rounded-xl border bg-card px-4 text-sm font-semibold" onClick={() => setChecked((s) => new Set([...s].filter((id) => !shownIds.includes(id))))}>
+              {needle ? "Clear shown" : "Clear"}
+            </button>
           </>
         )}
         <p className="text-sm text-muted-foreground">
@@ -48,7 +76,7 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
 
       <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
         {people.map((p) => (
-          <li key={p.id} hidden={!!needle && !normName(`${p.full_name} ${p.id_number}`).includes(needle)}>
+          <li key={p.id} hidden={!matches(p)}>
             <input type="hidden" name="scope" value={p.id} />
             <label className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2.5 has-checked:bg-paid-soft/60 has-[:disabled]:cursor-default">
               <input
@@ -80,6 +108,7 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
           <button type="submit" disabled={pending} className="min-h-12 rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-lg disabled:opacity-60">
             {pending ? "Saving…" : `Save attendance (${checked.size} present)`}
           </button>
+          {dirty && !pending && <span className="text-sm font-semibold text-owed">Not saved yet</span>}
           <FormStatus state={state} />
         </div>
       )}
