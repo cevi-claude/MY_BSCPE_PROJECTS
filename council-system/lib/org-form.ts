@@ -28,7 +28,7 @@ export function parseOrgFields(fd: FormData) {
   const logos = { primary_logo_path: logoFile(fd, "primary_logo"), secondary_logo_path: logoFile(fd, "secondary_logo") };
 
   if (!fields.name || !fields.short_name || !fields.school_name) return { error: "Organization name, short name, and school are required." } as const;
-  if (!/^#[0-9a-fA-F]{6}$/.test(fields.brand_color)) return { error: "Brand color must be a hex color like #1a3a7a." } as const;
+  if (!/^#[0-9a-fA-F]{6}$/.test(fields.brand_color)) return { error: "Brand colour must be a hex colour like #1a3a7a." } as const;
   if (fields.default_officer_fine === null || fields.default_member_fine === null) return { error: "Fines must be amounts like 50 or 50.00." } as const;
   if (logos.primary_logo_path === "invalid" || logos.secondary_logo_path === "invalid") return { error: "Logos must be images up to 2MB." } as const;
   return { fields: fields as typeof fields & { default_officer_fine: string; default_member_fine: string }, logos: logos as Record<LogoCol, File | null> };

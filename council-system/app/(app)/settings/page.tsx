@@ -35,7 +35,7 @@ export default async function SettingsPage() {
           </div>
           <Chip tone={p.app_role === "member" ? "muted" : "brand"}>{LABEL[p.app_role] ?? p.app_role}</Chip>
         </div>
-        <RoleForm id={p.id} role={p.role === "officer" ? "member" : p.role} label={name} officer={p.app_role === "officer"} />
+        <RoleForm id={p.id} role={p.role === "officer" ? "member" : p.role} label={name} officer={p.app_role === "officer"} self={p.id === user.id} />
       </li>
     );
   };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { inviteAccess, setAccess } from "@/app/(app)/settings/actions";
 import { Button } from "@/components/ui/button";
 import { FormStatus } from "@/components/ui/form-status";
@@ -34,16 +34,20 @@ export function InviteForm() {
 }
 
 // Account role for one person. Officer isn't here: it comes from holding a position this semester.
-export function RoleForm({ id, role, label, officer }: { id: string; role: string; label: string; officer: boolean }) {
+export function RoleForm({ id, role, label, officer, self }: { id: string; role: string; label: string; officer: boolean; self: boolean }) {
   const [state, action, pending] = useActionState(setAccess.bind(null, id), null);
+  const [value, setValue] = useState(role);
+  const confirmSelf = (e: React.FormEvent) => {
+    if (self && value !== "admin" && !confirm("Remove your own admin access? You'll lose Settings as soon as you save.")) e.preventDefault();
+  };
   return (
-    <form action={action} className="flex flex-wrap items-center gap-2">
-      <NativeSelect name="role" defaultValue={role} aria-label={`Access for ${label}`} className="w-auto">
+    <form action={action} onSubmit={confirmSelf} className="flex flex-wrap items-center gap-2">
+      <NativeSelect name="role" value={value} onChange={(e) => setValue(e.target.value)} aria-label={`Access for ${label}`} className="w-auto">
         <option value="member">{officer ? "Officer (from position)" : "Member"}</option>
         <option value="adviser">Adviser (view only)</option>
         <option value="admin">Admin</option>
       </NativeSelect>
-      <Button type="submit" variant="outline" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
+      {value !== role && <Button type="submit" variant="outline" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>}
       <FormStatus state={state} />
     </form>
   );

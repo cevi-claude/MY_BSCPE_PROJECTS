@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { createOrg } from "@/app/setup/actions";
+import { useActionState, useEffect, useState } from "react";
+import { createOrg, type SetupState } from "@/app/setup/actions";
 import { updateOrg } from "@/app/(app)/settings/actions";
 import type { Org } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,9 @@ function currentAcademicYear() {
 
 function Section({ step, title, children }: { step?: number; title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="grid gap-3 rounded-lg border p-4">
-      <legend className="px-1 text-sm font-medium">
+    <fieldset className="grid gap-3 rounded-2xl border bg-card p-4">
+      {/* Floated so it sits inside the card like a heading, not on the border. */}
+      <legend className="float-left w-full text-sm font-semibold">
         {step ? `${step}. ` : ""}
         {title}
       </legend>
@@ -42,7 +43,22 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 // Setup wizard (no org) or Settings (org given: prefilled, no term step, replaces logos).
 // currentLogos: public URLs of the saved logos (Settings), shown in the preview until replaced.
 export function SetupForm({ org, currentLogos = [] }: { org?: Org; currentLogos?: (string | null)[] }) {
-  const [state, action, pending] = useActionState(org ? updateOrg : createOrg, null);
+  const [dirty, setDirty] = useState(false);
+  const [state, action, pending] = useActionState(async (prev: SetupState, fd: FormData) => {
+    const r = await (org ? updateOrg : createOrg)(prev, fd);
+    if (r?.ok) setDirty(false);
+    return r;
+  }, null);
+  const [positions, setPositions] = useState(org?.officer_positions.join("\n") ?? "");
+  const noAuditor = positions.trim() !== "" && !/auditor/i.test(positions);
+
+  // Closing the tab or reloading with unsaved changes asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const n = (i: number) => (org ? undefined : i);
   const [color, setColor] = useState(org?.brand_color ?? "#1a3a7a");
   const [shortName, setShortName] = useState(org?.short_name ?? "");
@@ -51,10 +67,22 @@ export function SetupForm({ org, currentLogos = [] }: { org?: Org; currentLogos?
     const f = e.target.files?.[0];
     setPicked((p) => p.map((v, j) => (j === i ? (f ? URL.createObjectURL(f) : null) : v)));
   };
-  const previewLogos = [0, 1].map((i) => picked[i] ?? currentLogos[i] ?? null).filter(Boolean) as string[];
+  const shown = [0, 1].map((i) => picked[i] ?? currentLogos[i] ?? null);
+  const previewLogos = shown.filter(Boolean) as string[];
+  const logoInput = (i: number, id: string) => (
+    <div className="flex items-center gap-3">
+      {shown[i] ? (
+        // eslint-disable-next-line @next/next/no-img-element -- local preview of a picked or saved logo
+        <img src={shown[i]!} alt="" className="size-11 shrink-0 rounded-lg border bg-white object-contain" />
+      ) : (
+        <div className="size-11 shrink-0 rounded-lg border border-dashed" />
+      )}
+      <Input id={id} name={id} type="file" accept="image/*" onChange={pick(i)} />
+    </div>
+  );
 
   return (
-    <form action={action} className="grid gap-5">
+    <form action={action} onChange={() => setDirty(true)} className="grid gap-5">
       <Section step={n(1)} title="Organization">
         <Field id="name" label="Organization name">
           <Input id="name" name="name" defaultValue={org?.name} placeholder="Computer Engineering Department Student Council" required />
@@ -73,16 +101,15 @@ export function SetupForm({ org, currentLogos = [] }: { org?: Org; currentLogos?
         </Field>
       </Section>
 
-      <Section step={n(3)} title={org ? "Replace logos (leave empty to keep the current ones)" : "Logos (optional, images up to 2MB)"}>
-        <Field id="primary_logo" label="Primary logo (school)">
-          <Input id="primary_logo" name="primary_logo" type="file" accept="image/*" onChange={pick(0)} />
-        </Field>
-        <Field id="secondary_logo" label="Secondary logo (department)">
-          <Input id="secondary_logo" name="secondary_logo" type="file" accept="image/*" onChange={pick(1)} />
-        </Field>
+      <Section step={n(3)} title={org ? "Logos" : "Logos (optional)"}>
+        <p className="text-sm text-muted-foreground">
+          Images up to 2 MB.{org ? " Pick a file only to replace that logo; leave it empty to keep the current one." : ""}
+        </p>
+        <Field id="primary_logo" label="Primary logo (school)">{logoInput(0, "primary_logo")}</Field>
+        <Field id="secondary_logo" label="Secondary logo (department)">{logoInput(1, "secondary_logo")}</Field>
       </Section>
 
-      <Section step={n(4)} title="Brand color">
+      <Section step={n(4)} title="Brand colour">
         <Field id="brand_color" label="Used for the sidebar, buttons, and report headers">
           <div className="flex items-center gap-3">
             <input id="brand_color" name="brand_color" type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-11 w-16 cursor-pointer rounded-lg border" />
@@ -98,11 +125,17 @@ export function SetupForm({ org, currentLogos = [] }: { org?: Org; currentLogos?
             id="officer_positions"
             name="officer_positions"
             rows={6}
-            defaultValue={org?.officer_positions.join("\n")}
+            value={positions}
+            onChange={(e) => setPositions(e.target.value)}
             placeholder={"Governor\nVice Governor\nSecretary\nTreasurer\nAuditor\nPRO"}
-            className="rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="rounded-xl border border-input bg-transparent px-3 py-2 text-base outline-none md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
         </Field>
+        {noAuditor && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            No Auditor in this list. The Auditor certifies expenses, so add one (any position with &ldquo;Auditor&rdquo; in its name).
+          </p>
+        )}
       </Section>
 
       {!org && (

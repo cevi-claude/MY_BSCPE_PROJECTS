@@ -8,11 +8,20 @@ import { createClient } from "@/lib/supabase/server";
 import type { SetupState } from "@/app/setup/actions";
 
 export async function updateOrg(_: SetupState, fd: FormData): Promise<SetupState> {
-  const { org } = await requireRole("admin");
+  const { org, semester } = await requireRole("admin");
   const parsed = parseOrgFields(fd);
   if ("error" in parsed) return { error: parsed.error };
 
   const supabase = await createClient();
+  // Officer terms store the position's name, so renaming or removing a held one would strand its holder.
+  if (semester) {
+    const { data: held } = await supabase.from("officer_terms").select("position, member:members(full_name)").eq("semester_id", semester.id);
+    const gone = (held ?? []).filter((t) => !parsed.fields.officer_positions.includes(t.position));
+    if (gone.length) {
+      const who = gone.map((t) => `${(t.member as unknown as { full_name: string } | null)?.full_name ?? "Someone"} is ${t.position}`).join(", ");
+      return { error: `${who} this semester. Change that in Officers first, then rename or remove the position here.` };
+    }
+  }
   const paths = await uploadLogos(supabase, org.id, parsed.logos);
   const { error } = await supabase.from("organizations").update({ ...parsed.fields, ...paths }).eq("id", org.id);
   if (error) {
