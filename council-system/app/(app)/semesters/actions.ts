@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
 import { dbError, optional, text, type ActionState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
@@ -16,7 +16,7 @@ export async function addSemester(_: ActionState, fd: FormData): Promise<ActionS
   const supabase = await createClient();
   const { error } = await supabase.from("semesters").insert({ org_id: org.id, name, start_date: start, end_date: end });
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return { ok: `Added ${name}.` };
 }
 
@@ -26,5 +26,5 @@ export async function setActiveSemester(id: string) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_active_semester", { p_id: id });
   if (error) throw new Error(dbError(error));
-  refresh();
+  refreshAll();
 }

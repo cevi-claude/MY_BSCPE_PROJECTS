@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
 import { dbError, optional, paidOn, positiveMoney, text, type ActionState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +39,7 @@ export async function chargeMembers(_: ActionState, fd: FormData): Promise<Actio
   }));
   const { error } = await supabase.from("obligations").insert(rows);
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return { ok: `Charged ${rows.length} member${rows.length === 1 ? "" : "s"}.` };
 }
 
@@ -56,7 +56,7 @@ export async function recordPayment(_: ActionState, fd: FormData): Promise<Actio
     .from("payments")
     .insert({ org_id: org.id, obligation_id: text(fd, "obligation_id"), amount, type: "payment", ...(date.at && { paid_at: date.at }) });
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return { ok: "Paid." };
 }
 
@@ -80,7 +80,7 @@ export async function recordContribution(_: ActionState, fd: FormData): Promise<
     ...(date.at && { paid_at: date.at }),
   });
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return { ok: "Contribution recorded." };
 }
 
@@ -89,7 +89,7 @@ export async function deletePayment(id: string): Promise<ActionState> {
   const supabase = await createClient();
   const { error } = await supabase.from("payments").delete().eq("id", id);
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return null;
 }
 
@@ -99,6 +99,6 @@ export async function deleteObligation(id: string): Promise<ActionState> {
   const { error } = await supabase.from("obligations").delete().eq("id", id);
   // 23503: payments reference it (FK restrict).
   if (error) return { error: error.code === "23503" ? "It has payments. Delete those first." : dbError(error) };
-  refresh();
+  refreshAll();
   return null;
 }

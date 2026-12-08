@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refreshAll } from "@/lib/fresh";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { isPresent } from "@/lib/attendance";
@@ -36,7 +36,7 @@ export async function saveEvent(_: ActionState, fd: FormData): Promise<ActionSta
     if (ev?.locked) return { error: "Undo the fines before editing this event." };
     const { error } = await supabase.from("events").update(row).eq("id", id);
     if (error) return { error: dbError(error) };
-    refresh();
+    refreshAll();
     return { ok: "Saved." };
   }
   if (!semester) return { error: "Set an active semester first." };
@@ -46,6 +46,7 @@ export async function saveEvent(_: ActionState, fd: FormData): Promise<ActionSta
     .select("id")
     .single();
   if (error) return { error: dbError(error) };
+  refreshAll();
   redirect(`/events/${data.id}`);
 }
 
@@ -92,7 +93,7 @@ export async function saveManualAttendance(_: ActionState, fd: FormData): Promis
     const { error } = await supabase.from("attendance").delete().eq("event_id", eventId).in("member_id", removals);
     if (error) return { error: dbError(error) };
   }
-  refresh();
+  refreshAll();
   return { ok: `Saved. ${upserts.length} marked present, ${removals.length} marked absent.` };
 }
 
@@ -120,7 +121,7 @@ export async function importAttendance(eventId: string, rows: ImportRow[]): Prom
     { onConflict: "event_id,member_id" },
   );
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return { ok: `Saved attendance for ${rows.length} members.` };
 }
 
@@ -129,7 +130,7 @@ export async function generateFines(eventId: string): Promise<ActionState> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("generate_event_fines", { p_event: eventId });
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return { ok: `Generated ${data} fine${data === 1 ? "" : "s"}. The event is now locked.` };
 }
 
@@ -138,7 +139,7 @@ export async function undoFines(eventId: string): Promise<ActionState> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("undo_event_fines", { p_event: eventId });
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return { ok: `Deleted ${data} unpaid fine${data === 1 ? "" : "s"}. Paid fines were kept. The event is unlocked.` };
 }
 
@@ -148,5 +149,6 @@ export async function deleteEvent(eventId: string): Promise<ActionState> {
   const { error } = await supabase.from("events").delete().eq("id", eventId);
   // 23503: a fine from this event has payments (payments → obligations is restrict).
   if (error) return { error: error.code === "23503" ? "Some fines from this event are paid. Delete those payments first." : dbError(error) };
+  refreshAll();
   redirect("/events");
 }

@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { refreshAll } from "@/lib/fresh";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; notice?: string } | null;
@@ -15,6 +16,7 @@ export async function signIn(_: FormState, fd: FormData): Promise<FormState> {
     password: String(fd.get("password") ?? ""),
   });
   if (error) return { error: error.message };
+  refreshAll();
   redirect("/dashboard");
 }
 
@@ -34,6 +36,7 @@ export async function signUp(_: FormState, fd: FormData): Promise<FormState> {
   if (error) return { error: error.message };
   // No session = Supabase "Confirm email" is on.
   if (!data.session) return { notice: "Check your email for the confirmation link, then sign in." };
+  refreshAll();
   redirect("/setup");
 }
 
@@ -59,11 +62,13 @@ export async function updatePassword(_: FormState, fd: FormData): Promise<FormSt
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: error.message };
+  refreshAll();
   redirect("/dashboard");
 }
 
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  refreshAll();
   redirect("/login");
 }

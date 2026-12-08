@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
 import { dbError } from "@/lib/form";
 import { parseOrgFields, uploadLogos } from "@/lib/org-form";
@@ -23,6 +23,6 @@ export async function updateOrg(_: SetupState, fd: FormData): Promise<SetupState
   const old = (Object.keys(paths) as (keyof typeof paths)[]).map((k) => org[k]).filter(Boolean) as string[];
   if (old.length) await supabase.storage.from("logos").remove(old);
 
-  refresh();
+  refreshAll();
   return { ok: "Settings saved." };
 }

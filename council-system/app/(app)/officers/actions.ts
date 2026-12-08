@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
 import { dbError, text, type ActionState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +18,7 @@ export async function assignOfficer(_: ActionState, fd: FormData): Promise<Actio
     .from("officer_terms")
     .insert({ org_id: org.id, semester_id: semesterId, member_id: memberId, position });
   if (error) return { error: dbError(error, "That member already holds a position this semester.") };
-  refresh();
+  refreshAll();
   return { ok: "Assigned." };
 }
 
@@ -27,5 +27,5 @@ export async function removeOfficer(id: string) {
   const supabase = await createClient();
   const { error } = await supabase.from("officer_terms").delete().eq("id", id);
   if (error) throw new Error(dbError(error));
-  refresh();
+  refreshAll();
 }

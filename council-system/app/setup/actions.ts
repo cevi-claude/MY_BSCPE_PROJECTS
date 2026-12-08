@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { refreshAll } from "@/lib/fresh";
 import { getUser } from "@/lib/auth";
 import { text } from "@/lib/form";
 import { parseOrgFields, uploadLogos } from "@/lib/org-form";
@@ -39,5 +40,6 @@ export async function createOrg(_: SetupState, fd: FormData): Promise<SetupState
   const paths = await uploadLogos(supabase, orgId, parsed.logos);
   if (Object.keys(paths).length) await supabase.from("organizations").update(paths).eq("id", orgId);
 
+  refreshAll();
   redirect("/members/import"); // wizard step 8: roster (skippable)
 }

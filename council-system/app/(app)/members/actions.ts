@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
 import { dbError, optional, text, type ActionState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +26,7 @@ export async function saveMember(_: ActionState, fd: FormData): Promise<ActionSt
     : await supabase.from("members").insert({ ...row, org_id: org.id });
   if (error) return { error: dbError(error, ID_TAKEN) };
 
-  refresh();
+  refreshAll();
   return { ok: id ? "Saved." : `Added ${row.full_name}.` };
 }
 
@@ -54,5 +54,6 @@ export async function importMembers(rows: RosterRow[]): Promise<ActionState> {
   const supabase = await createClient();
   const { error } = await supabase.from("members").upsert(payload, { onConflict: "org_id,id_number" });
   if (error) return { error: dbError(error) };
+  refreshAll();
   return { ok: `Imported ${payload.length} members.` };
 }

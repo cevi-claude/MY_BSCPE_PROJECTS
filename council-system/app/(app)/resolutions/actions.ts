@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refreshAll } from "@/lib/fresh";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { dbError, todayManila, type ActionState } from "@/lib/form";
@@ -32,6 +32,7 @@ export async function createResolution(): Promise<ActionState> {
     .select("id")
     .single();
   if (error) return { error: dbError(error) };
+  refreshAll();
   redirect(`/resolutions/${data.id}`);
 }
 
@@ -71,7 +72,7 @@ export async function saveResolution(id: string, d: ResolutionDraft): Promise<Ac
   if (cur?.status !== "draft") return { error: "Only drafts can be edited. Move it back to draft first." };
   const { error } = await supabase.from("resolutions").update(row).eq("id", id);
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return { ok: "Saved." };
 }
 
@@ -90,7 +91,7 @@ export async function setResolutionStatus(id: string, status: "draft" | "approve
     .update({ status, ...(status === "approved" && !cur.approved_date ? { approved_date: todayManila() } : {}) })
     .eq("id", id);
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   return { ok: status === "approved" ? "Approved. Members can now see it." : status === "archived" ? "Archived." : "Back to draft." };
 }
 
@@ -99,5 +100,6 @@ export async function deleteResolution(id: string): Promise<ActionState> {
   const supabase = await createClient();
   const { error } = await supabase.from("resolutions").delete().eq("id", id);
   if (error) return { error: dbError(error) };
+  refreshAll();
   redirect("/resolutions");
 }

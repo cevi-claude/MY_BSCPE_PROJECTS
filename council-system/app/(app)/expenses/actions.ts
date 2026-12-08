@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
 import { dbError, positiveMoney, text, todayManila, type ActionState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
@@ -38,7 +38,7 @@ export async function addExpense(_: ActionState, fd: FormData): Promise<ActionSt
     if (receiptPath) await supabase.storage.from("receipts").remove([receiptPath]);
     return { error: dbError(error) };
   }
-  refresh();
+  refreshAll();
   return { ok: "Expense recorded." };
 }
 
@@ -48,6 +48,6 @@ export async function deleteExpense(id: string): Promise<ActionState> {
   const { data, error } = await supabase.from("expenses").delete().eq("id", id).select("receipt_path").maybeSingle();
   if (error) return { error: dbError(error) };
   if (data?.receipt_path) await supabase.storage.from("receipts").remove([data.receipt_path]);
-  refresh();
+  refreshAll();
   return null;
 }

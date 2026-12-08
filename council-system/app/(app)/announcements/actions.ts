@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refreshAll } from "@/lib/fresh";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { daysBeforeDate, REMINDER_OFFSETS, reminderCaption } from "@/lib/captions";
@@ -22,11 +22,12 @@ export async function saveAnnouncement(_: ActionState, fd: FormData): Promise<Ac
   if (id) {
     const { error } = await supabase.from("announcements").update(row).eq("id", id);
     if (error) return { error: dbError(error) };
-    refresh();
+    refreshAll();
     return { ok: row.status === "published" ? "Saved and published to members." : "Saved as draft." };
   }
   const { data, error } = await supabase.from("announcements").insert({ ...row, org_id: org.id }).select("id").single();
   if (error) return { error: dbError(error) };
+  refreshAll();
   redirect(`/announcements/${data.id}`);
 }
 
@@ -35,6 +36,7 @@ export async function deleteAnnouncement(id: string): Promise<ActionState> {
   const supabase = await createClient();
   const { error } = await supabase.from("announcements").delete().eq("id", id);
   if (error) return { error: dbError(error) };
+  refreshAll();
   redirect("/announcements");
 }
 
@@ -71,7 +73,7 @@ export async function scheduleReminders(_: ActionState, fd: FormData): Promise<A
 
   const { error } = await supabase.from("reminders").insert(upcoming);
   if (error) return { error: dbError(error) };
-  refresh();
+  refreshAll();
   const skipped = rows.length - upcoming.length;
   return { ok: `Scheduled ${upcoming.length} reminder${upcoming.length === 1 ? "" : "s"}${skipped ? ` (${skipped} already past, skipped)` : ""}.` };
 }
@@ -85,5 +87,5 @@ export async function setReminderStatus(id: string, status: "pending" | "posted"
     .update({ status, posted_by: posted ? user.id : null, posted_at: posted ? new Date().toISOString() : null })
     .eq("id", id);
   if (error) throw new Error(dbError(error));
-  refresh();
+  refreshAll();
 }
