@@ -2,17 +2,15 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { describeChange, groupRows, TABLE_LABEL, TABLE_PLURAL } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";
-import { IconTile } from "@/components/dashboard/parts";
 import { PageHeader } from "@/components/ui/page";
-import { Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
 
 export const instant = false;
 
 const PAGE = 50;
-const when = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
+const day = new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" });
+const time = new Intl.DateTimeFormat("en-PH", { timeStyle: "short", timeZone: "Asia/Manila" });
 const ACTION = { insert: "added", update: "changed", delete: "deleted" } as Record<string, string>;
-const ICON = { insert: Plus, update: Pencil, delete: Trash2 } as Record<string, LucideIcon>;
-const toggle = "inline-flex min-h-11 cursor-pointer items-center text-xs font-semibold text-brand-strong";
+const toggle = "inline-flex min-h-10 cursor-pointer items-center text-[13px] font-bold text-brand-strong";
 
 // Read-only. Rows are written by DB triggers on every money, event, attendance, and resolution change.
 export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
@@ -44,17 +42,24 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
   };
   // ponytail: a bulk action that straddles two pages shows as two groups; fine at 50 rows a page.
   const groups = groupRows((rows ?? []).slice(0, PAGE));
+  // Day headings: groups arrive newest first, so consecutive groups share a day.
+  const days: { day: string; groups: typeof groups }[] = [];
+  for (const g of groups) {
+    const d = day.format(new Date(g[0]!.created_at));
+    if (days.at(-1)?.day === d) days.at(-1)!.groups.push(g);
+    else days.push({ day: d, groups: [g] });
+  }
   const hasMore = (rows ?? []).length > PAGE;
   const href = (p: Record<string, string | number>) =>
     "/audit?" + new URLSearchParams(Object.entries({ table, page, ...p }).filter(([, v]) => v !== "" && v !== 0).map(([k, v]) => [k, String(v)]));
 
-  const pill = "inline-flex min-h-11 flex-none items-center rounded-full border bg-card px-4 text-sm font-semibold whitespace-nowrap aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground";
-  const pager = "inline-flex min-h-11 items-center hover:underline";
+  const pill = "inline-flex h-10 flex-none items-center rounded-full border bg-card px-3.5 text-[13px] font-bold whitespace-nowrap aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground";
+  const pager = "inline-flex min-h-11 items-center rounded-full px-4 hover:bg-muted";
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
-      <PageHeader title="Audit log" sub="Every change to money, events, attendance, and resolutions. Read-only." />
-      <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label="Filter">
+      <PageHeader title="Audit log" sub="Read-only. Every change to money, events, attendance and resolutions." />
+      <nav className="flex gap-2 overflow-x-auto pb-0.5" aria-label="Filter">
         {[["", "All"], ...Object.entries(TABLE_LABEL)].map(([k, label]) => (
           <Link key={k} href={href({ table: k, page: 0 })} aria-current={k === table ? "page" : undefined} className={pill}>
             {label}
@@ -62,23 +67,31 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
         ))}
       </nav>
 
-      <div className="divide-y overflow-hidden rounded-2xl border bg-card text-sm">
-        {groups.map((g) => {
+      {days.map(({ day: d, groups: list }) => (
+      <section key={d} className="grid gap-2">
+      <h2 className="font-mono text-[11px] font-semibold tracking-[0.08em] text-faint uppercase">{d}</h2>
+      <div className="divide-y overflow-hidden rounded-card bg-card text-sm shadow-card">
+        {list.map((g) => {
           const r = g[0]!;
           const actor = r.actor_id ? who.get(r.actor_id) ?? "Someone" : "System";
           const verb = ACTION[r.action] ?? r.action;
           const items = g.map((x) => ({ id: x.id, ...describeChange(x.action, x.before, x.after, names) }));
           const one = items[0]!;
           return (
-            <div key={r.id} className="flex gap-3 px-4 py-3">
-              <IconTile icon={ICON[r.action] ?? Pencil} tone={r.action === "delete" ? "owed" : r.action === "insert" ? "paid" : "brand"} />
+            <div key={r.id} className="flex items-start gap-3 px-4 py-3 sm:px-[18px]">
+              <span className={`mt-0.5 w-[76px] flex-none rounded-[7px] sm:w-[84px] py-[5px] text-center font-mono text-[10px] font-semibold tracking-[0.06em] uppercase ${r.action === "delete" ? "bg-owed-soft text-owed" : "bg-brand-soft text-brand-strong"}`}>
+                {TABLE_LABEL[r.table_name] ?? r.table_name}
+              </span>
               <div className="grid min-w-0 flex-1 gap-0.5">
-                <p>
-                  <strong>{actor}</strong> {verb}{" "}
-                  {g.length > 1 ? `${g.length} ${TABLE_PLURAL[r.table_name] ?? r.table_name}` : (TABLE_LABEL[r.table_name] ?? r.table_name).toLowerCase()}
-                  {g.length === 1 && one.label && <span className="text-muted-foreground"> · {one.label}</span>}
+                <p className="flex items-baseline justify-between gap-2 text-[15px] font-bold">
+                  {actor}
+                  <time dateTime={r.created_at} className="font-mono text-xs font-medium text-faint sm:hidden">{time.format(new Date(r.created_at))}</time>
                 </p>
-                <p className="text-xs text-muted-foreground">{when.format(new Date(r.created_at))}</p>
+                <p className="break-words text-ink-2">
+                  {verb[0]!.toUpperCase() + verb.slice(1)}{" "}
+                  {g.length > 1 ? `${g.length} ${TABLE_PLURAL[r.table_name] ?? r.table_name}` : (TABLE_LABEL[r.table_name] ?? r.table_name).toLowerCase()}
+                  {g.length === 1 && one.label && <> · {one.label}</>}
+                </p>
                 {g.length > 1 ? (
                   <details>
                     <summary className={toggle}>Show all {g.length}</summary>
@@ -110,15 +123,18 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
                   )
                 )}
               </div>
+              <time dateTime={r.created_at} className="mt-0.5 hidden font-mono text-xs font-medium text-faint sm:block">{time.format(new Date(r.created_at))}</time>
             </div>
           );
         })}
-        {groups.length === 0 && <p className="px-4 py-5 text-center text-muted-foreground">Nothing logged yet.</p>}
       </div>
+      </section>
+      ))}
+      {groups.length === 0 && <p className="rounded-card bg-card px-4 py-5 text-center text-muted-foreground shadow-card">Nothing logged yet.</p>}
 
-      <div className="flex justify-between text-sm font-semibold text-brand-strong">
-        {page > 0 ? <Link href={href({ page: page - 1 })} className={pager}>← Newer</Link> : <span />}
-        {hasMore && <Link href={href({ page: page + 1 })} className={pager}>Older →</Link>}
+      <div className="flex justify-between text-sm font-bold text-brand-strong">
+        {page > 0 ? <Link href={href({ page: page - 1 })} className={pager}>← Newer entries</Link> : <span />}
+        {hasMore && <Link href={href({ page: page + 1 })} className={pager}>Older entries →</Link>}
       </div>
     </div>
   );
