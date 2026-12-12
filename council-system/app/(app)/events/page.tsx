@@ -4,21 +4,24 @@ import { NO_SEMESTER, todayManila } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import { EventForm } from "@/components/events/event-form";
 import { SemesterChips } from "@/components/reports/semester-chips";
-import { Chip, DateTile, Section } from "@/components/dashboard/parts";
+import { Section } from "@/components/dashboard/parts";
 import { PageHeader, Panel } from "@/components/ui/page";
-import { CalendarPlus, ChevronRight } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 
 export const instant = false;
 
 type EventRow = { id: string; name: string; date: string; venue: string | null; fines_generated: boolean; attendance: { count: number }[] };
 
 // Where the event is in its life, so the list reads as a to-do: past events still need fines.
-function status(e: EventRow, today: string): [tone: "brand" | "owed" | "paid", label: string] {
-  if (e.fines_generated) return ["paid", "Fines done"];
-  if (e.date > today) return ["brand", "Upcoming"];
-  if (e.date === today) return ["brand", "Today"];
-  return ["owed", "Needs fines"];
+// stub: the ticket stub's colours; stamp: the rotated label's colour.
+function status(e: EventRow, today: string) {
+  if (e.fines_generated) return { label: "Fines done", stub: "bg-muted text-muted-foreground", stamp: "text-paid" };
+  if (e.date > today) return { label: "Upcoming", stub: "bg-brand-soft text-brand-strong", stamp: "text-brand-strong" };
+  if (e.date === today) return { label: "Today", stub: "bg-primary text-primary-foreground", stamp: "text-brand-strong" };
+  return { label: "Needs fines", stub: "bg-owed-soft text-owed", stamp: "text-owed" };
 }
+const mon = new Intl.DateTimeFormat("en-PH", { month: "short", timeZone: "Asia/Manila" });
+const day = new Intl.DateTimeFormat("en-PH", { day: "numeric", timeZone: "Asia/Manila" });
 
 export default async function EventsPage({ searchParams }: PageProps<"/events">) {
   const { org, semester: active, role } = await requireRole("admin", "officer", "adviser");
@@ -40,23 +43,31 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
   const upcoming = events.filter((e) => e.date >= today).reverse(); // soonest first
   const past = events.filter((e) => e.date < today);
 
+  // Events as tickets: a dated stub, a dashed tear line with notches, and a stamped status.
   const list = (rows: EventRow[]) => (
-    <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
       {rows.map((e) => {
-        const [tone, label] = status(e, today);
+        const s = status(e, today);
+        const d = new Date(`${e.date}T00:00:00+08:00`);
         return (
           <li key={e.id}>
-            <Link href={`/events/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface">
-              <DateTile date={e.date} />
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 font-semibold">{e.name}</p>
+            <Link href={`/events/${e.id}`} className="relative flex h-full overflow-hidden rounded-[20px] bg-card shadow-card transition-transform hover:-translate-y-0.5">
+              <span aria-hidden className="absolute -top-[9px] left-[83px] size-[18px] rounded-full bg-background" />
+              <span aria-hidden className="absolute -bottom-[9px] left-[83px] size-[18px] rounded-full bg-background" />
+              <span className={`flex w-[92px] flex-none flex-col items-center justify-center border-r-2 border-dashed border-input py-[18px] ${s.stub}`}>
+                <span className="font-mono text-xs font-semibold uppercase">{mon.format(d)}</span>
+                <span className="text-[30px] leading-none font-extrabold">{day.format(d)}</span>
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-2 px-4 py-3.5">
+                <span className="line-clamp-2 text-base font-bold">{e.name}</span>
                 {/* Check-ins first: a long venue truncates, not the count. */}
-                <p className="truncate text-sm text-muted-foreground">
+                <span className="truncate text-[13px] text-muted-foreground">
                   {[`${e.attendance[0]?.count ?? 0} checked in`, e.venue].filter(Boolean).join(" · ")}
-                </p>
-              </div>
-              <Chip tone={tone}>{label}</Chip>
-              <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+                </span>
+                <span className={`-rotate-3 self-start rounded-md border-2 border-current px-2 py-0.5 font-mono text-[11px] font-semibold tracking-[0.08em] uppercase ${s.stamp}`}>
+                  {s.label}
+                </span>
+              </span>
             </Link>
           </li>
         );
@@ -65,22 +76,25 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
   );
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-5">
-      <PageHeader title="Events" sub={semester?.name ?? "No active semester"} />
+    <div className="mx-auto grid max-w-6xl gap-5">
+      <PageHeader
+        eyebrow={<span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-brand-strong uppercase">{semester?.name ?? "No active semester"}</span>}
+        title="Events"
+        actions={role !== "adviser" && isActive && (
+          <Panel label="New event" icon={CalendarPlus} wide={false}>
+            <EventForm defaults={{ officer_fine: org.default_officer_fine, member_fine: org.default_member_fine, date: today }} />
+          </Panel>
+        )}
+      />
       {(semesters ?? []).length > 1 && (
         <nav className="flex flex-wrap gap-2" aria-label="Semester">
           <SemesterChips path="/events" semesters={semesters ?? []} current={semId} />
         </nav>
       )}
-      {role !== "adviser" && isActive && (
-        <Panel label="New event" icon={CalendarPlus}>
-          <EventForm defaults={{ officer_fine: org.default_officer_fine, member_fine: org.default_member_fine, date: today }} />
-        </Panel>
-      )}
       {upcoming.length > 0 && <Section title="Coming up">{list(upcoming)}</Section>}
       {past.length > 0 && <Section title="Past">{list(past)}</Section>}
       {!events.length && (
-        <p className="rounded-2xl border bg-card px-4 py-8 text-center text-sm text-muted-foreground">{isActive ? "No events yet this semester. Create the first one above." : "No events in this semester."}</p>
+        <p className="rounded-card bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-card">{isActive ? "No events yet this semester. Create the first one with New event." : "No events in this semester."}</p>
       )}
     </div>
   );

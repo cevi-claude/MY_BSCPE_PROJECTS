@@ -9,7 +9,6 @@ import { CheckinForm, type CheckinPerson } from "@/components/events/checkin-for
 import { EventForm, type EventFields } from "@/components/events/event-form";
 import { ImportAttendance } from "@/components/events/import-attendance";
 import { ActionButton } from "@/components/ui/action-button";
-import { DateTile } from "@/components/dashboard/parts";
 import { LinkButton, PageHeader, Panel } from "@/components/ui/page";
 import { FileText, Pencil } from "lucide-react";
 import { deleteEvent, generateFines, undoFines } from "../actions";
@@ -74,39 +73,54 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
     id: p.id, full_name: p.full_name, id_number: p.id_number, detail: p.active ? detail : [detail, "inactive"].filter(Boolean).join(" · "), present: p.present, partial: p.partial, late: p.late,
   });
 
-  const present = (n: number, of: number) => (
-    <span className="tabular-nums"><b className="text-xl font-extrabold">{n}</b><span className="text-muted-foreground">/{of}</span></span>
-  );
+  const late = people.filter((p) => p.present && p.late).length;
+  const stats = [
+    ["Officers present", `${officers.length - absentOfficers}/${officers.length}`, "bg-card shadow-card"],
+    ["Members present", `${members.length - absentMembers}/${members.length}`, "bg-card shadow-card"],
+    ["Late", String(late), late ? "bg-warn-soft text-warn" : "bg-card shadow-card"],
+    ["Absent", String(absentOfficers + absentMembers), notYet ? "bg-card shadow-card" : "bg-owed-soft text-owed"],
+  ] as const;
+  const rateNote = [
+    `Officers fined ${formatPeso(officerRate)} · members ${formatPeso(memberRate)}`,
+    event.require_time_out && event.half_fine_no_time_out && "half if Time Out is missing",
+    event.late_after && lateRate > 0 && `+${formatPeso(lateRate)} if late`,
+  ].filter(Boolean).join(" · ");
 
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
       <PageHeader
-        title={<span className="flex items-center gap-3"><span aria-hidden><DateTile date={event.date} /></span><span className="min-w-0">{event.name}</span></span>}
-        sub={[formatDate(event.date), event.venue, event.late_after && `Late after ${clockLabel(event.late_after)}`, event.require_time_out && "Time Out required"].filter(Boolean).join(" · ")}
-        actions={<LinkButton href={`/reports/attendance/${event.id}`} icon={FileText}>Attendance report</LinkButton>}
+        eyebrow={<span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-brand-strong uppercase">{formatDate(event.date)}</span>}
+        title={event.name}
+        sub={[event.venue, event.late_after && `Late after ${clockLabel(event.late_after)}`, event.require_time_out && "Time Out required"].filter(Boolean).join(" · ")}
+        actions={
+          <>
+            <LinkButton href={`/reports/attendance/${event.id}`} icon={FileText}>Report</LinkButton>
+            {!event.locked && canEdit && (
+              <Panel label="Edit" icon={Pencil} variant="outline" wide={false}>
+                <EventForm event={event as EventFields} defaults={{ officer_fine: 0, member_fine: 0, date: event.date }} />
+              </Panel>
+            )}
+          </>
+        }
       />
+
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {stats.map(([label, value, cls]) => (
+          <div key={label} className={`rounded-[20px] px-4 py-3.5 ${cls}`}>
+            <p className="text-[13px] font-semibold opacity-80">{label}</p>
+            <p className="text-[26px] leading-tight font-extrabold tabular-nums">{value}</p>
+          </div>
+        ))}
+      </section>
       {event.description && <p className="text-sm">{event.description}</p>}
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border bg-card px-4 py-3"><p className="text-sm text-muted-foreground">Officers present</p>{present(officers.length - absentOfficers, officers.length)}</div>
-        <div className="rounded-2xl border bg-card px-4 py-3"><p className="text-sm text-muted-foreground">Members present</p>{present(members.length - absentMembers, members.length)}</div>
-        <div className="col-span-2 rounded-2xl border bg-card px-4 py-3 sm:col-span-1">
-          <p className="text-sm text-muted-foreground">Fines if absent</p>
-          <p className="font-bold tabular-nums">
-            <span className="whitespace-nowrap">{formatPeso(officerRate)} <span className="text-sm font-normal text-muted-foreground">officer</span></span> ·{" "}
-            <span className="whitespace-nowrap">{formatPeso(memberRate)} <span className="text-sm font-normal text-muted-foreground">member</span></span>
-          </p>
-          {event.require_time_out && event.half_fine_no_time_out && <p className="text-xs text-muted-foreground">Half if Time Out is missing</p>}
-          {event.late_after && lateRate > 0 && <p className="text-xs text-muted-foreground">+{formatPeso(lateRate)} if late</p>}
-        </div>
-      </section>
-
-      <section className={`grid gap-3 rounded-2xl border p-4 sm:grid-cols-[1fr_auto] sm:items-center ${event.fines_generated ? "bg-paid-soft" : warning ? "border-owed/30 bg-owed-soft" : "bg-card"}`}>
-        <p className="text-sm">
+      <section className={`grid gap-3 rounded-[22px] px-[18px] py-4 sm:grid-cols-[1fr_auto] sm:items-center ${event.fines_generated ? "bg-paid-soft text-paid" : "bg-owed-soft text-owed"}`}>
+        <div className="text-[13px]">
+          <p className="text-[15px] font-bold">{event.fines_generated ? "Fines generated" : "Fines not generated"}</p>
           {event.fines_generated
-            ? <>Fines generated: <b>{fines?.length ?? 0}</b> totaling <b className="tabular-nums">{formatPeso(fineTotal)}</b>, {paidFines} with payments. Attendance is locked.</>
-            : <>{warning && <><b className="text-owed">{warning}</b> Everyone not checked in would be fined. </>}Generating now creates <b>{preview}</b> fine{preview === 1 ? "" : "s"} totaling <b className="text-owed tabular-nums">{formatPeso(previewTotal)}</b> and locks attendance.</>}
-        </p>
+            ? <>{fines?.length ?? 0} fines totaling <b className="tabular-nums">{formatPeso(fineTotal)}</b>, {paidFines} with payments. Attendance is locked.</>
+            : <>{warning && <b>{warning} Everyone not checked in would be fined. </b>}Generating creates {preview} fine{preview === 1 ? "" : "s"} totaling <b className="tabular-nums">{formatPeso(previewTotal)}</b>, then locks attendance. Only an admin can undo.</>}
+        </div>
         <div className="flex flex-wrap gap-2">
           {!event.fines_generated && canEdit && (
             <ActionButton
@@ -125,13 +139,17 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
         </div>
       </section>
 
-      <nav className="flex gap-1 overflow-x-auto rounded-2xl bg-card p-1 ring-1 ring-border" aria-label="Attendance">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-0.5">
+        <h2 className="text-[17px] font-bold">Attendance</h2>
+        <p className="text-[13px] text-muted-foreground">{rateNote}</p>
+      </div>
+      <nav className="-mt-2 flex gap-1 overflow-x-auto rounded-[14px] bg-muted p-1" aria-label="Attendance">
         {(Object.keys(TABS) as Tab[]).filter((k) => canEdit || k !== "import").map((k) => (
           <Link
             key={k}
             href={`/events/${event.id}?tab=${k}`}
             aria-current={k === tab ? "page" : undefined}
-            className="flex min-h-11 flex-1 items-center justify-center rounded-xl px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+            className="flex h-10 flex-1 items-center justify-center rounded-[10px] px-3 text-sm font-bold whitespace-nowrap text-muted-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_1px_3px_rgb(20_23_31/0.12)]"
           >
             {TABS[k]}
             {k === "officers" && ` (${officers.length})`}
@@ -159,11 +177,6 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
           />
         ))}
 
-      {!event.locked && canEdit && (
-        <Panel label="Edit event" icon={Pencil} variant="soft">
-          <EventForm event={event as EventFields} defaults={{ officer_fine: 0, member_fine: 0, date: event.date }} />
-        </Panel>
-      )}
       {role === "admin" && (
         <div>
           <ActionButton action={deleteEvent.bind(null, event.id)} variant="destructive" confirmText="Delete this event, its attendance, and its unpaid fines?">

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { saveManualAttendance } from "@/app/(app)/events/actions";
 import { normName } from "@/lib/attendance";
+import { buttonStyles } from "@/components/ui/page";
 import { FormStatus } from "@/components/ui/form-status";
 import { SearchField } from "@/components/ui/search-field";
 import { useLeaveWarning } from "@/components/ui/use-leave-warning";
@@ -46,10 +47,10 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
         <SearchField value={q} onChange={setQ} placeholder="Search name or ID" label="Search attendance" className="min-w-48 flex-1 sm:max-w-xs" />
         {!locked && (
           <>
-            <button type="button" className="min-h-11 rounded-xl border bg-card px-4 text-sm font-semibold" onClick={() => setChecked((s) => new Set([...s, ...shownIds]))}>
+            <button type="button" className={buttonStyles.outline} onClick={() => setChecked((s) => new Set([...s, ...shownIds]))}>
               {needle ? `Check ${shownIds.length} shown` : "Check all"}
             </button>
-            <button type="button" className="min-h-11 rounded-xl border bg-card px-4 text-sm font-semibold" onClick={() => setChecked((s) => new Set([...s].filter((id) => !shownIds.includes(id))))}>
+            <button type="button" className={buttonStyles.outline} onClick={() => setChecked((s) => new Set([...s].filter((id) => !shownIds.includes(id))))}>
               {needle ? "Clear shown" : "Clear"}
             </button>
           </>
@@ -59,11 +60,11 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
         </p>
       </div>
 
-      <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
+      <ul className="divide-y overflow-hidden rounded-card bg-card shadow-card">
         {people.map((p) => (
           <li key={p.id} hidden={!matches(p)}>
             <input type="hidden" name="scope" value={p.id} />
-            <label className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2.5 has-checked:bg-paid-soft/60 has-[:disabled]:cursor-default">
+            <label className="flex min-h-14 cursor-pointer items-center gap-3 px-[18px] py-2.5 has-checked:bg-paid-soft/60 has-[:disabled]:cursor-default">
               <input
                 type="checkbox"
                 name="present"
@@ -74,12 +75,12 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
                 className="size-5 flex-none accent-[var(--primary)]"
               />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{p.full_name}</span>
-                <span className="block truncate text-sm text-muted-foreground">{[p.id_number, p.detail].filter(Boolean).join(" · ")}</span>
+                <span className="block truncate text-[15px] font-semibold">{p.full_name}</span>
+                <span className="block truncate text-[13px] text-muted-foreground">{[p.id_number, p.detail].filter(Boolean).join(" · ")}</span>
               </span>
-              {p.late && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold text-muted-foreground">Late</span>}
+              {p.late && <span className="rounded-full bg-warn-soft px-2.5 py-[3px] text-xs font-bold text-warn">Late</span>}
               {p.partial && !checked.has(p.id) && <span className="text-xs text-muted-foreground">No Time Out</span>}
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${checked.has(p.id) ? "bg-paid-soft text-paid" : "bg-owed-soft text-owed"}`}>
+              <span className={`rounded-full px-2.5 py-[3px] text-xs font-bold whitespace-nowrap ${checked.has(p.id) ? "bg-paid-soft text-paid" : "bg-owed-soft text-owed"}`}>
                 {checked.has(p.id) ? "Present" : "Absent"}
               </span>
             </label>
@@ -90,7 +91,7 @@ export function CheckinForm({ eventId, people, locked }: { eventId: string; peop
 
       {!locked && (
         <div className="sticky bottom-20 z-10 flex items-center gap-3 md:bottom-4">
-          <button type="submit" disabled={pending} className="min-h-12 rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-lg disabled:opacity-60">
+          <button type="submit" disabled={pending} className="min-h-12 rounded-full bg-primary px-6 text-sm font-bold text-primary-foreground shadow-hero disabled:opacity-60">
             {pending ? "Saving…" : `Save attendance (${checked.size} present)`}
           </button>
           {dirty && !pending && <span className="text-sm font-semibold text-owed">Not saved yet</span>}
