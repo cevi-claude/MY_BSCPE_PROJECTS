@@ -47,7 +47,6 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
       <PageHeader
-        back={{ href: "/finance", label: "Finance" }}
         title="Expenses"
         sub={<>{semester?.name ?? "No active semester"} · <b className="text-foreground tabular-nums">{formatPeso(total)}</b> spent</>}
       />

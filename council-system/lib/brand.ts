@@ -1,7 +1,7 @@
 // Turns any council brand colour into a readable theme. Pure, tested in brand.test.mjs.
 // Uses WCAG 2 relative luminance and contrast ratio, the same maths accessibility checkers use.
 
-const FALLBACK = "#1a3a7a";
+const FALLBACK = "#2c2f9a"; // indigo, the design default
 const DARK_INK = "#14172b";
 const WHITE = "#ffffff";
 
@@ -48,12 +48,10 @@ export function brandPalette(input: string | null | undefined): BrandPalette {
   return { brand, ink, strong, deep, soft };
 }
 
-// CSS custom properties for the app shell. Status colours (owed/paid) stay fixed so meaning never
-// depends on the brand; text always carries the meaning too ("Paid", "₱50.00").
+// Inputs for the tokens in app/globals.css (set on an element with data-brand); tint, hero and the
+// night-mode shades are mixed from --brand in CSS. Status colours (owed/paid) never use the brand.
 export const brandVars = (p: BrandPalette) => ({
-  "--primary": p.brand,
-  "--primary-foreground": p.ink,
-  "--brand-strong": p.strong,
-  "--brand-deep": p.deep,
-  "--brand-soft": p.soft,
+  "--brand": p.brand,
+  "--brand-safe": p.strong,
+  "--on-brand": p.ink,
 });

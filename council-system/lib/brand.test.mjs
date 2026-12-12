@@ -28,7 +28,7 @@ test("navy needs no darkening; yellow is darkened until readable on white", () =
 });
 
 test("bad input falls back to the default navy", () => {
-  assert.equal(brandPalette("red").brand, "#1a3a7a");
-  assert.equal(brandPalette(null).brand, "#1a3a7a");
+  assert.equal(brandPalette("red").brand, "#2c2f9a");
+  assert.equal(brandPalette(null).brand, "#2c2f9a");
   assert.equal(brandPalette("#ABCDEF").brand, "#abcdef");
 });

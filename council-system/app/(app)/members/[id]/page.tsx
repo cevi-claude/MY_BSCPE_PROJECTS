@@ -74,7 +74,6 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
       <PageHeader
-        back={{ href: "/members", label: "Members" }}
         title={<span className="flex items-center gap-3"><Initials name={member.full_name} /><span className="min-w-0">{member.full_name}</span></span>}
         sub={[member.id_number, member.section, member.year_level, member.email].filter(Boolean).join(" · ")}
       />

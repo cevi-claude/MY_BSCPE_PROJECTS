@@ -13,7 +13,6 @@ export default async function ImportMembersPage() {
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
       <PageHeader
-        back={{ href: "/members", label: "Members" }}
         title="Import roster"
         sub={<>CSV with columns <strong>Name, ID Number, Section, Year Level</strong> (Email optional). Rows matching an existing ID number update that member. Nothing is saved until you confirm.</>}
       />

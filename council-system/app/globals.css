@@ -8,24 +8,24 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
   --font-heading: var(--font-sans);
   --color-brand-strong: var(--brand-strong);
   --color-brand-deep: var(--brand-deep);
   --color-brand-soft: var(--brand-soft);
   --color-surface: var(--surface);
+  --color-ink-2: var(--ink-2);
+  --color-faint: var(--faint);
+  --color-field: var(--field);
+  --color-glass: var(--glass);
+  --color-scrim: var(--scrim);
   --color-owed: var(--owed);
   --color-owed-soft: var(--owed-soft);
   --color-paid: var(--paid);
   --color-paid-soft: var(--paid-soft);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -47,6 +47,11 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --shadow-card: var(--elev-card);
+  --shadow-hero: var(--elev-hero);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Design radii: 12 inputs, 18 tiles, 24 cards, 28 hero cards and sheets. */
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -54,85 +59,153 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-tile: 18px;
+  --radius-card: 24px;
+  --radius-hero: 28px;
 }
 
+/*
+  Design tokens (design_handoff_council_system/tokens.css), kept under the names the app already uses:
+  page → --background, ink → --foreground, muted → --muted-foreground, sub → --muted/--surface,
+  line → --border, line-2 → --input, tint → --brand-soft, brand-text → --brand-strong,
+  brand-btn → --primary, on-brand → --primary-foreground, *-bg → *-soft.
+  Each value is light-dark(light, night): night mode is just color-scheme (the .dark class).
+  Anything built from --brand is declared again on [data-brand], where the app layout sets the
+  council's colour, so it is computed from that colour and not the default.
+*/
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.51 0 0); /* 5.3:1 on --surface */
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  color-scheme: light;
+  --radius: 0.75rem;
+  --brand: #2c2f9a; /* indigo default; the council's colour comes from org settings */
+  --brand-safe: var(--brand); /* brand shade with 4.5:1 on white, from lib/brand.ts */
+  --on-brand: #ffffff; /* white or near-black, whichever reads better on the brand */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
-  /* Brand tokens default to navy; the app layout overrides them per council (lib/brand.ts). */
-  --brand-strong: #1a3a7a;
-  --brand-deep: #152f63;
-  --brand-soft: #e4e9f2;
-  /* Page ground behind white cards, and fixed status colours (never derived from the brand). */
-  --surface: #f5f6f8;
-  --owed: #c4342a; /* 5.4:1 on white, 4.9:1 on owed-soft */
-  --owed-soft: #fff0ee;
-  --paid: #0b7a50; /* 5.4:1 on white, 4.8:1 on paid-soft */
-  --paid-soft: #e7f7ef;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+}
+.dark {
+  color-scheme: dark;
+}
+:root,
+[data-brand] {
+  --background: light-dark(color-mix(in oklch, var(--brand) 4%, #f5f6f8), #0f1115);
+  --foreground: light-dark(#14171f, #eceef2);
+  --card: light-dark(#ffffff, #181b21);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --ink-2: light-dark(#3b414d, #c3c8d1);
+  --muted-foreground: light-dark(#5f6673, #9aa1ad);
+  --faint: light-dark(#8a909b, #7c8390);
+  --border: light-dark(#eceef3, #252a32);
+  --input: light-dark(#dfe1ea, #343a45);
+  --field: light-dark(#ffffff, #1f232a);
+  --muted: light-dark(#f3f4f7, #1f232a);
+  --surface: var(--muted);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+
+  --primary: light-dark(var(--brand), color-mix(in oklch, var(--brand), #fff 14%));
+  --primary-foreground: var(--on-brand);
+  --brand-strong: light-dark(var(--brand-safe), color-mix(in oklch, var(--brand), #fff 62%));
+  --brand-soft: light-dark(color-mix(in oklch, var(--brand) 11%, #fff), color-mix(in oklch, var(--brand) 38%, #181b21));
+  --brand-deep: color-mix(in oklch, var(--brand), #000 20%);
+  --ring: var(--brand-strong);
+  --hero: radial-gradient(
+    120% 90% at 100% 0%,
+    color-mix(in oklch, var(--brand), #fff 22%) 0%,
+    var(--brand) 58%,
+    color-mix(in oklch, var(--brand), #000 20%) 100%
+  );
+
+  /* Status colours never come from the brand. */
+  --owed: light-dark(#c4342a, #ff8a7f);
+  --owed-soft: light-dark(#fff0ee, #3a1715);
+  --paid: light-dark(#0b7a50, #4fd39a);
+  --paid-soft: light-dark(#e7f7ef, #10301f);
+  --warn: light-dark(#8a5a00, #f2c46b);
+  --warn-soft: light-dark(#fff5dc, #3a2e10);
+  --destructive: var(--owed);
+
+  --glass: light-dark(rgba(255, 255, 255, 0.8), rgba(24, 27, 33, 0.82));
+  --scrim: light-dark(rgba(20, 23, 31, 0.35), rgba(0, 0, 0, 0.55));
+  --elev-card: 0 1px 2px light-dark(rgba(20, 23, 31, 0.05), transparent);
+  --elev-hero: 0 20px 40px -22px light-dark(color-mix(in oklch, var(--brand) 80%, transparent), transparent);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* Forms (Panel in components/ui/page.tsx): a bottom sheet on phones that slides up, a centred
+   460 px dialog on desktop that settles in. Closing runs the same transition backwards. */
+.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90svh;
+  overflow-y: auto;
+  border-radius: 28px 28px 0 0;
+  background: var(--card);
+  color: var(--foreground);
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 24px);
+  transition:
+    translate 380ms var(--ease-out),
+    scale 380ms var(--ease-out),
+    opacity 250ms,
+    overlay 380ms allow-discrete,
+    display 380ms allow-discrete;
+}
+.sheet:not([open]) {
+  translate: 0 100%;
+}
+@starting-style {
+  .sheet[open] {
+    translate: 0 100%;
+  }
+}
+.sheet::backdrop {
+  background: var(--scrim);
+  opacity: 0;
+  transition:
+    opacity 250ms,
+    overlay 380ms allow-discrete,
+    display 380ms allow-discrete;
+}
+.sheet[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+@media (min-width: 768px) {
+  .sheet {
+    margin: auto;
+    width: 460px;
+    border-radius: var(--radius-card, 24px);
+    padding: 22px;
+  }
+  .sheet:not([open]) {
+    translate: 0 18px;
+    scale: 0.97;
+    opacity: 0;
+  }
+  @starting-style {
+    .sheet[open] {
+      translate: 0 18px;
+      scale: 0.97;
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
 }
 
 @layer base {

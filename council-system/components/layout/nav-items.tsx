@@ -8,13 +8,14 @@ export type NavItem = { href: string; label: string; short?: string; icon: Lucid
 
 // One source for the desktop sidebar (grouped) and the phone tab bar + "More" sheet.
 // Who sees a link mirrors the page guards and RLS; hiding it just avoids dead ends.
-export const NAV_GROUPS: { title: string | null; items: NavItem[] }[] = [
-  { title: null, items: [{ href: "/dashboard", label: "Home", icon: House, min: "member" }] },
+export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  { title: "Overview", items: [{ href: "/dashboard", label: "Home", icon: House, min: "member" }] },
   {
     title: "Money",
     items: [
       { href: "/finance", label: "Finance", icon: Wallet, min: "viewer" },
       { href: "/expenses", label: "Expenses", icon: Receipt, min: "viewer" },
+      { href: "/reports", label: "Reports", icon: ChartColumn, min: "viewer" },
     ],
   },
   {
@@ -37,7 +38,6 @@ export const NAV_GROUPS: { title: string | null; items: NavItem[] }[] = [
     title: "Records",
     items: [
       { href: "/resolutions", label: "Resolutions", icon: ScrollText, min: "member" },
-      { href: "/reports", label: "Reports", icon: ChartColumn, min: "viewer" },
       { href: "/audit", label: "Audit log", icon: History, min: "viewer" },
     ],
   },
@@ -58,5 +58,12 @@ export const tabsFor = (role: Role) =>
   TABS[role === "member" ? "member" : "staff"].map((h) => ALL.find((i) => i.href === h)!);
 
 export const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");
+
+// Sub-pages go back to the section they belong to: /members/x → Members, /reports/attendance/x → Reports.
+export function backFor(pathname: string) {
+  if (pathname.split("/").filter(Boolean).length < 2) return null;
+  const home = ALL.find((i) => pathname.startsWith(i.href + "/"));
+  return home ? { href: home.href, label: home.label } : null;
+}
 
 

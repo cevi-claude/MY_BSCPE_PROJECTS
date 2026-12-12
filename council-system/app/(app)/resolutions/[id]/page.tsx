@@ -45,7 +45,6 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
       {/* The letterhead already carries the number: the printout starts there. */}
       <div className="print:hidden">
       <PageHeader
-        back={{ href: "/resolutions", label: "Resolutions" }}
         title={resolutionNo(r.number, r.series_year)}
         sub={<Chip tone={tone[r.status as keyof typeof tone] ?? "muted"}><span className="capitalize">{r.status}</span></Chip>}
         actions={

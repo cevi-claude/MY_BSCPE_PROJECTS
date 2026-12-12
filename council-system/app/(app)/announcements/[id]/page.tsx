@@ -34,7 +34,6 @@ export default async function AnnouncementPage({ params }: PageProps<"/announcem
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
       <PageHeader
-        back={{ href: "/announcements", label: "Announcements" }}
         title={a.title}
         sub={<Chip tone={a.status === "draft" ? "muted" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
       />

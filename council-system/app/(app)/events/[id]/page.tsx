@@ -83,7 +83,6 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   return (
     <div className="mx-auto grid max-w-4xl gap-5">
       <PageHeader
-        back={{ href: "/events", label: "Events" }}
         title={<span className="flex items-center gap-3"><span aria-hidden><DateTile date={event.date} /></span><span className="min-w-0">{event.name}</span></span>}
         sub={[formatDate(event.date), event.venue, event.late_after && `Late after ${clockLabel(event.late_after)}`, event.require_time_out && "Time Out required"].filter(Boolean).join(" · ")}
         actions={<LinkButton href={`/reports/attendance/${event.id}`} icon={FileText}>Attendance report</LinkButton>}

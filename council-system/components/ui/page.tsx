@@ -1,25 +1,19 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ChevronLeft } from "lucide-react";
+import { X } from "lucide-react";
 
-// Shared page chrome for the redesign: header, back link, and "button that opens a form" panels.
+// Shared page chrome: header and "button that opens a form" panels. The back link lives in the top bar.
 
-export function PageHeader({ title, sub, back, actions }: {
+export function PageHeader({ title, sub, actions }: {
   title: React.ReactNode;
   sub?: React.ReactNode;
-  back?: { href: string; label: string };
   actions?: React.ReactNode;
 }) {
   return (
     <div className="grid gap-1">
-      {back && (
-        <Link href={back.href} className="-my-3 inline-flex min-h-11 w-fit items-center gap-1 text-sm font-semibold text-brand-strong print:hidden">
-          <ChevronLeft className="size-4" aria-hidden /> {back.label}
-        </Link>
-      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl leading-tight font-extrabold tracking-tight text-balance">{title}</h1>
+          <h1 className="text-[26px] leading-tight font-extrabold tracking-[-0.02em] text-balance md:text-[30px]">{title}</h1>
           {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}
@@ -28,11 +22,12 @@ export function PageHeader({ title, sub, back, actions }: {
   );
 }
 
-const btn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold whitespace-nowrap";
+// Pills, 44 px: primary is brand-filled, outline sits on the card colour.
+const btn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-[18px] text-sm font-bold whitespace-nowrap";
 export const buttonStyles = {
   primary: `${btn} bg-primary text-primary-foreground`,
   soft: `${btn} bg-brand-soft text-brand-strong`,
-  outline: `${btn} border bg-card`,
+  outline: `${btn} border border-input bg-card hover:bg-muted`,
 };
 
 export function LinkButton({ href, icon: Icon, children, variant = "outline" }: {
@@ -49,7 +44,9 @@ export function LinkButton({ href, icon: Icon, children, variant = "outline" }: 
   );
 }
 
-// A real-looking button that opens its form below (native <details>: works without JS).
+// A button that opens its form in a native <dialog>: a bottom sheet on phones, a centred 460 px
+// dialog on desktop (the .sheet styles in app/globals.css). Invoker commands open and close it, so
+// no JS is needed; Escape, the X and a tap on the scrim close it. open: shown inline as a card.
 export function Panel({ label, icon: Icon, open, variant = "primary", id, children }: {
   label: string;
   icon?: LucideIcon;
@@ -58,18 +55,38 @@ export function Panel({ label, icon: Icon, open, variant = "primary", id, childr
   id?: string;
   children: React.ReactNode;
 }) {
+  if (open)
+    return (
+      <section id={id} className="grid gap-4 rounded-card bg-card p-4 shadow-card sm:p-5 print:hidden">
+        <h2 className="flex items-center gap-2 text-[17px] font-bold">
+          {Icon && <Icon className="size-4 text-brand-strong" aria-hidden />}
+          {label}
+        </h2>
+        {children}
+      </section>
+    );
+  const dlg = id ?? `panel-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
-    <details id={id} open={open} className="group rounded-2xl border bg-card open:p-4 print:hidden">
-      <summary className={`${buttonStyles[variant]} w-full cursor-pointer list-none group-open:mb-4 [&::-webkit-details-marker]:hidden`}>
+    <>
+      <button type="button" {...{ commandfor: dlg, command: "show-modal" }} className={`${buttonStyles[variant]} w-full print:hidden`}>
         {Icon && <Icon className="size-4" aria-hidden />}
         {label}
-      </summary>
-      {children}
-    </details>
+      </button>
+      <dialog id={dlg} aria-labelledby={`${dlg}-title`} {...{ closedby: "any" }} className="sheet print:hidden">
+        <span aria-hidden className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-input md:hidden" />
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 id={`${dlg}-title`} className="text-[17px] font-bold">{label}</h2>
+          <button type="button" {...{ commandfor: dlg, command: "close" }} aria-label="Close" className="-my-2 -mr-2 grid size-11 flex-none place-items-center rounded-full hover:bg-muted">
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+        {children}
+      </dialog>
+    </>
   );
 }
 
-// White rounded card used for forms and grouped content.
+// Card for forms and grouped content: 24 px radius, card shadow (none at night).
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border bg-card p-4 ${className}`}>{children}</div>;
+  return <div className={`rounded-card bg-card p-4 shadow-card sm:p-5 ${className}`}>{children}</div>;
 }
