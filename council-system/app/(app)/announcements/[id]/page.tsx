@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { todayManila } from "@/lib/form";
+import { formatDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { AnnouncementForm, type AnnouncementFields } from "@/components/announcements/announcement-form";
 import { ReminderList, type Reminder } from "@/components/reminders/reminder-list";
@@ -34,8 +35,9 @@ export default async function AnnouncementPage({ params }: PageProps<"/announcem
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
       <PageHeader
+        eyebrow={<Chip tone={a.status === "draft" ? "warn" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
         title={a.title}
-        sub={<Chip tone={a.status === "draft" ? "muted" : "paid"}>{a.status === "draft" ? "Draft" : "Published"}</Chip>}
+        sub={event ? `${event.name} · ${formatDate(event.date)}` : undefined}
       />
 
       <Card>
@@ -48,11 +50,11 @@ export default async function AnnouncementPage({ params }: PageProps<"/announcem
         ) : event && event.date < today ? (
           <p className="text-sm text-muted-foreground">{event.name} has passed, so there are no reminders left to schedule.</p>
         ) : (
-          <Panel label="Schedule reminders" icon={CalendarPlus} variant="soft">
+          <Panel label="Schedule reminders" icon={CalendarPlus} variant="outline" wide={false}>
             <ScheduleForm announcementId={a.id} knownPlatforms={(platforms ?? []).map((p) => p.platform)} />
           </Panel>
         )}
-        <ReminderList reminders={(reminders ?? []) as unknown as Reminder[]} today={today} showEvent={false} />
+        <ReminderList reminders={(reminders ?? []) as unknown as Reminder[]} today={today} showEvent={false} empty="No reminders scheduled yet." />
       </Section>
 
       {role === "admin" && (

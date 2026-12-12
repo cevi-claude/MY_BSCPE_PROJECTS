@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/format";
 import { todayManila } from "@/lib/form";
 import { useLeaveWarning } from "@/components/ui/use-leave-warning";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/dashboard/parts";
 import { CopyButton } from "@/components/ui/copy-button";
 import { FormStatus } from "@/components/ui/form-status";
 import { Input } from "@/components/ui/input";
@@ -92,12 +93,12 @@ export function AnnouncementForm({
       {announcement && (
         <div className="grid content-start gap-3">
           {captions.map(([label, caption]) => (
-            <div key={label} className="grid gap-1.5 rounded-lg border p-3">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium">{label} caption</p>
+            <div key={label} className="grid gap-2 rounded-tile bg-muted p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <Chip tone="brand">{label} caption</Chip>
                 <CopyButton text={caption} />
               </div>
-              <pre className="whitespace-pre-wrap font-sans text-sm">{caption}</pre>
+              <pre className="font-sans text-sm leading-relaxed whitespace-pre-wrap text-ink-2">{caption}</pre>
             </div>
           ))}
         </div>

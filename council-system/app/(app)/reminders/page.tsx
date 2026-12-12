@@ -22,41 +22,51 @@ export default async function RemindersPage() {
     supabase.from("reminders").select(COLS).neq("status", "pending").order("posted_at", { ascending: false, nullsFirst: false }).limit(20),
   ]);
   const list = (pending ?? []) as unknown as Reminder[];
+  const recent = (done ?? []) as unknown as Reminder[];
   const missed = list.filter((r) => isMissed(r, today));
   const due = list.filter((r) => r.due_date <= today && !isMissed(r, today));
   const later = list.filter((r) => r.due_date > today);
-  const recent = (done ?? []) as unknown as Reminder[];
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
-      <PageHeader title="Reminders" sub="Copy the caption, post it, then mark it posted. Schedule reminders from an announcement." />
+    <div className="mx-auto grid max-w-6xl gap-5">
+      <PageHeader title="Reminders" sub="What to post, where, and when. The app never posts for you. Schedule reminders from an announcement." />
       {!list.length && !recent.length ? (
-        <p className="rounded-2xl border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-[22px] bg-card px-4 py-6 text-center text-sm text-muted-foreground shadow-card">
           No reminders yet. They come from announcements linked to an event: open one and use Schedule reminders.{" "}
           <Link href="/announcements" className="font-semibold text-brand-strong">Go to Announcements</Link>
         </p>
       ) : (
-        <>
-          <Section title={`Due now (${due.length})`}>
-            <ReminderList reminders={due} today={today} />
-          </Section>
-          {missed.length > 0 && (
-            <Section title={`Missed (${missed.length})`}>
-              <ActionButton action={skipMissedReminders} variant="outline" confirmText={`Skip ${missed.length} missed reminder${missed.length === 1 ? "" : "s"}? Their events are over.`}>
-                Skip all missed
-              </ActionButton>
-              <ReminderList reminders={missed} today={today} />
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className="grid gap-5">
+            <Section title="Due now">
+              {due.length ? (
+                <ReminderList reminders={due} today={today} />
+              ) : (
+                <p className="rounded-[22px] bg-paid-soft px-4 py-5 text-center text-sm font-semibold text-paid">All caught up for today.</p>
+              )}
             </Section>
-          )}
-          <Section title={`Upcoming (${later.length})`}>
-            <ReminderList reminders={later} today={today} />
-          </Section>
-          {recent.length > 0 && (
-            <Section title="Recently done">
-              <ReminderList reminders={recent} today={today} />
-            </Section>
-          )}
-        </>
+            {later.length > 0 && (
+              <Section title="Upcoming">
+                <ReminderList reminders={later} today={today} />
+              </Section>
+            )}
+          </div>
+          <div className="grid gap-5">
+            {missed.length > 0 && (
+              <Section title="Missed">
+                <ReminderList reminders={missed} today={today} />
+                <ActionButton action={skipMissedReminders} variant="ghost" confirmText={`Skip ${missed.length} missed reminder${missed.length === 1 ? "" : "s"}? Their events are over.`}>
+                  Skip all missed
+                </ActionButton>
+              </Section>
+            )}
+            {recent.length > 0 && (
+              <Section title="Recently done">
+                <ReminderList reminders={recent} today={today} />
+              </Section>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
