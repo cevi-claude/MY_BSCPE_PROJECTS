@@ -19,10 +19,10 @@ export default async function ResolutionsPage() {
     .order("number", { ascending: false });
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
+    <div className="mx-auto grid max-w-4xl gap-5">
       <PageHeader
         title="Resolutions"
-        sub={canView(role) ? "Drafts get the next number for their year." : "Approved resolutions of the council."}
+        sub={canView(role) ? "Numbered automatically per year. Drafts get the next number for their year." : "Approved resolutions of the council."}
         actions={
           staff && (
             <ActionButton action={createResolution} confirmText="Start a new draft resolution? It gets the next number for this year.">

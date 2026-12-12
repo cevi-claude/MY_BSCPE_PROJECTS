@@ -65,6 +65,7 @@ export function ResolutionEditor({ id, no, header, placeHint, initial }: {
   const [saved, setSaved] = useState(initial);
   const [state, setState] = useState<ActionState>(null);
   const [pending, startTransition] = useTransition();
+  const [asking, setAsking] = useState(false);
   const set = <K extends keyof ResolutionDraft>(k: K, v: ResolutionDraft[K]) => setD((cur) => ({ ...cur, [k]: v }));
   const sig = d.signatories;
   const setSig = (s: Partial<typeof sig>) => set("signatories", { ...sig, ...s });
@@ -81,7 +82,7 @@ export function ResolutionEditor({ id, no, header, placeHint, initial }: {
   const approve = () => {
     const problem = approvalProblem(d);
     if (problem) return setState({ error: problem });
-    if (!confirm("Save and approve this resolution? It becomes read-only and visible to members.")) return;
+    setAsking(false);
     startTransition(async () => {
       const res = await save();
       setState(res?.error ? res : await setResolutionStatus(id, "approved"));
@@ -143,8 +144,17 @@ export function ResolutionEditor({ id, no, header, placeHint, initial }: {
             <Button type="button" variant="outline" disabled={pending || !dirty} onClick={() => startTransition(async () => setState(await save()))}>
               {pending ? "Saving…" : dirty ? "Save draft" : "Saved"}
             </Button>
-            <Button type="button" disabled={pending} onClick={approve}>Save and approve</Button>
+            <Button type="button" disabled={pending} onClick={() => { setState(null); setAsking(true); }}>Save and approve</Button>
             <FormStatus state={state} />
+            {asking && (
+              <div role="group" aria-label="Confirm" onKeyDown={(e) => e.key === "Escape" && setAsking(false)} className="grid w-full gap-2.5 rounded-tile bg-muted p-3 sm:max-w-md">
+                <p className="text-sm">Save and approve this resolution? It becomes read-only and visible to members.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" onClick={() => setAsking(false)}>Cancel</Button>
+                  <Button type="button" onClick={approve} autoFocus>Approve</Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </Panel>

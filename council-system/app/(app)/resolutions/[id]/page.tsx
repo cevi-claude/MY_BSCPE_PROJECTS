@@ -37,16 +37,21 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
   const staff = isStaff(role);
   const draft = r.status === "draft";
 
-  const tone = { approved: "paid", draft: "muted", archived: "muted" } as const;
+  const tone = { approved: "paid", draft: "warn", archived: "muted" } as const;
   const header = <Letterhead org={org} title={resolutionNo(r.number, r.series_year)} stamp={false} />;
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-5">
+    <div className={`mx-auto grid gap-5 ${staff && draft ? "max-w-7xl" : "max-w-4xl"}`}>
       {/* The letterhead already carries the number: the printout starts there. */}
       <div className="print:hidden">
       <PageHeader
-        title={resolutionNo(r.number, r.series_year)}
-        sub={<Chip tone={tone[r.status as keyof typeof tone] ?? "muted"}><span className="capitalize">{r.status}</span></Chip>}
+        eyebrow={<span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-brand-strong uppercase">{resolutionNo(r.number, r.series_year)}</span>}
+        title={
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className={staff && draft ? "" : "font-serif font-bold"}>{staff && draft ? "Editor" : r.title || "Untitled"}</span>
+            <Chip tone={tone[r.status as keyof typeof tone] ?? "muted"}><span className="capitalize">{r.status}</span></Chip>
+          </span>
+        }
         actions={
           <>
             {staff && r.status === "approved" && (
@@ -66,6 +71,7 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
       </div>
 
       {staff && draft ? (
+        <div className="grid items-start gap-5 xl:grid-cols-2">
         <ResolutionEditor
             id={r.id}
             no={{ number: r.number, series_year: r.series_year }}
@@ -80,6 +86,7 @@ export default async function ResolutionPage({ params }: PageProps<"/resolutions
               signatories: r.signatories,
             }}
           />
+        </div>
       ) : (
         <ResolutionDocument header={header} r={r} />
       )}
