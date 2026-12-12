@@ -1,21 +1,28 @@
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, CalendarX, HandCoins, Megaphone, Plus, ScrollText, UserRoundX } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { canView, isStaff, requireOrg } from "@/lib/auth";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
-import { clockLabel } from "@/lib/attendance";
+import { clockLabel, finesDue } from "@/lib/attendance";
 import { createClient } from "@/lib/supabase/server";
 import { resolutionNo } from "@/lib/resolutions";
-import { CopyButton } from "@/components/ui/copy-button";
-import { Chip, DateTile, Hero, IconTile, Initials, List, QuickActions, Row, Section, Stat } from "@/components/dashboard/parts";
+import { generateFines } from "@/app/(app)/events/actions";
+import { ActionButton } from "@/components/ui/action-button";
+import { CountUp } from "@/components/ui/count-up";
+import { LinkButton, PageHeader } from "@/components/ui/page";
+import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Section, Stat } from "@/components/dashboard/parts";
 
 export const instant = false;
 
 type Summary = { income: number; expenses: number; income_by_category: Record<string, number>; unpaid_by_type: Record<string, number> };
 const EMPTY: Summary = { income: 0, expenses: 0, income_by_category: {}, unpaid_by_type: {} };
+type Att = { event_id: string; member_id: string; time_in: string | null; time_out: string | null; source: string | null };
 
+const WEEK = 7 * 864e5;
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 // Request-time values (the page is dynamic, after the session check).
-const weekAgoISO = () => new Date(Date.now() - 7 * 864e5).toISOString();
+const nowMs = () => Date.now();
+const dateLabel = () => new Intl.DateTimeFormat("en-PH", { weekday: "long", month: "short", day: "numeric", timeZone: "Asia/Manila" }).format(new Date());
 const greeting = () => {
   const h = Number(new Intl.DateTimeFormat("en-PH", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Manila" }).format(new Date()));
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -25,109 +32,62 @@ const firstName = (full: string) => {
   const w = full.trim().split(/\s+/)[0] ?? "";
   return w ? w[0]!.toUpperCase() + w.slice(1).toLowerCase() : "there";
 };
+const card = "rounded-card bg-card shadow-card";
 
 export default async function DashboardPage() {
   const { fullName, role, memberId, semester, user, org } = await requireOrg();
   const staff = canView(role); // officer view; advisers too, read-only
+  const canAct = isStaff(role);
   const supabase = await createClient();
   const today = todayManila();
-  const weekAgo = weekAgoISO();
+  const now = nowMs();
+  const sem = semester?.id ?? NO_SEMESTER;
   const none = Promise.resolve({ data: null, count: null });
 
   const [
-    { data: sem }, { data: all }, { data: mine }, { count: eventCount }, { data: upcoming },
-    { data: recentPay }, { data: recentExp }, { data: dueReminders }, { data: news }, { data: week }, { data: owing }, { data: people },
-    { data: auditor }, { count: toCertify }, { data: spent }, { data: needFines }, { data: terms },
+    { data: semSum }, { data: all }, { data: mine }, { data: semEvents }, { data: upcoming }, { data: news },
+    { data: paidRecent }, { data: lastOr }, { data: reminders }, { data: owing }, { data: people },
+    { data: auditor }, { count: toCertify }, { data: spent }, { data: needFines }, { data: terms }, { data: myLast },
   ] = await Promise.all([
     supabase.rpc("finance_summary", { p_semester: semester?.id ?? null }),
     supabase.rpc("finance_summary"),
     memberId ? supabase.from("obligation_balances").select("id, type, description, remaining, due_date, event_id").eq("member_id", memberId).gt("remaining", 0) : none,
-    supabase.from("events").select("id", { count: "exact", head: true }).eq("semester_id", semester?.id ?? NO_SEMESTER),
-    supabase.from("events").select("id, name, date, venue, require_time_out, late_after, late_fine").gte("date", today).order("date").limit(3),
-    staff ? supabase.from("payments").select("id, amount, paid_at, type, description, member_id").order("paid_at", { ascending: false }).limit(5) : none,
-    staff ? supabase.from("expenses").select("id, amount, date, description").order("date", { ascending: false }).limit(5) : none,
-    staff ? supabase.from("reminders").select("id, platform, caption, due_date, event:events!inner(name, date)").eq("status", "pending").lte("due_date", today).gte("event.date", today).order("due_date").limit(3) : none,
-    supabase.from("announcements").select("id, title, body").eq("status", "published").order("created_at", { ascending: false }).limit(3),
-    staff ? supabase.from("payments").select("amount").gte("paid_at", weekAgo) : none,
-    staff ? supabase.from("obligation_balances").select("id, member_id, type, description, remaining").gt("remaining", 0) : none,
-    staff ? supabase.from("members").select("id, full_name") : none,
+    supabase.from("events").select("date").eq("semester_id", sem),
+    staff ? none : supabase.from("events").select("id, name, date, venue, require_time_out, late_after, late_fine").gte("date", today).order("date").limit(3),
+    staff ? none : supabase.from("announcements").select("id, title, body, created_at").eq("status", "published").order("created_at", { ascending: false }).limit(1),
+    // 14 weeks of money in, for the bars on the cash card.
+    staff ? supabase.from("payments").select("amount, paid_at").gte("paid_at", new Date(now - 14 * WEEK).toISOString()) : none,
+    staff ? supabase.from("payments").select("receipt_no, paid_at, member_id").not("receipt_no", "is", null).order("paid_at", { ascending: false }).limit(1) : none,
+    canAct ? supabase.from("reminders").select("platform, due_date, event:events!inner(name, date)").eq("status", "pending").lte("due_date", today).gte("event.date", today).order("due_date") : none,
+    staff ? supabase.from("obligation_balances").select("member_id, type, description, remaining").gt("remaining", 0) : none,
+    staff ? supabase.from("members").select("id, full_name, active") : none,
     staff ? supabase.rpc("is_auditor") : none,
     staff
-      ? supabase.from("expenses").select("id", { count: "exact", head: true }).eq("semester_id", semester?.id ?? NO_SEMESTER)
+      ? supabase.from("expenses").select("id", { count: "exact", head: true }).eq("semester_id", sem)
           .is("certified_at", null).or(`recorded_by.is.null,recorded_by.neq.${user.id}`)
       : none,
     // Students see where council money went (expenses are readable org-wide; totals come from finance_summary).
     staff ? none : supabase.from("expenses").select("id, amount, date, description, certified_at, resolution:resolutions(number, series_year)")
-      .eq("semester_id", semester?.id ?? NO_SEMESTER).order("date", { ascending: false }),
+      .eq("semester_id", sem).order("date", { ascending: false }),
     // Past events this semester that still need fines: the main to-do after an event.
-    staff ? supabase.from("events").select("id, name, date").eq("semester_id", semester?.id ?? NO_SEMESTER).eq("fines_generated", false).lt("date", today).order("date") : none,
-    role === "admin" && semester ? supabase.from("officer_terms").select("position").eq("semester_id", semester.id) : none,
+    staff
+      ? supabase.from("events").select("id, name, date, officer_fine, member_fine, late_fine, require_time_out, half_fine_no_time_out, late_after")
+          .eq("semester_id", sem).eq("fines_generated", false).lt("date", today).order("date").limit(5)
+      : none,
+    staff && semester ? supabase.from("officer_terms").select("member_id, position").eq("semester_id", semester.id) : none,
+    !staff && memberId ? supabase.from("payments").select("amount, paid_at, receipt_no").eq("member_id", memberId).eq("type", "payment").order("paid_at", { ascending: false }).limit(1) : none,
   ]);
 
-  const s = (sem ?? EMPTY) as Summary;
+  const s = (semSum ?? EMPTY) as Summary;
   const a = (all ?? EMPTY) as Summary;
-  const name = new Map((people ?? []).map((p) => [p.id as string, p.full_name as string]));
   const owe = (mine ?? []).reduce((t, o) => t + toCents(o.remaining), 0);
-  const unpaid = Object.values(a.unpaid_by_type).reduce((t, v) => t + toCents(v), 0);
-  const weekIn = (week ?? []).reduce((t, p) => t + toCents(p.amount), 0);
-
-  // Unpaid grouped by person, biggest first: one row per member, not per charge.
-  const byMember = new Map<string, { cents: number; items: { type: string; description: string | null }[] }>();
-  for (const o of owing ?? []) {
-    const cur = byMember.get(o.member_id) ?? { cents: 0, items: [] };
-    cur.cents += toCents(o.remaining);
-    cur.items.push(o);
-    byMember.set(o.member_id, cur);
-  }
-  const topOwing = [...byMember].sort((x, y) => y[1].cents - x[1].cents).slice(0, 4);
-
-  // Admin only: gaps that stop reports and certification from working.
-  const held = new Set((terms ?? []).map((t) => t.position as string));
-  const vacant = org.officer_positions.filter((p) => !held.has(p));
-  const noAuditor = !org.officer_positions.some((p) => /auditor/i.test(p));
-
-  const header = (
-    <div>
-      <p className="text-sm text-muted-foreground">{greeting()}</p>
-      <h1 className="text-2xl leading-tight font-extrabold tracking-tight">{firstName(fullName)}</h1>
-      <p className="text-sm text-muted-foreground">{semester?.name ?? "No active semester"}</p>
-    </div>
-  );
-
-  const events = (
-    <Section title="Coming up">
-      <List empty="No upcoming events.">
-        {(upcoming ?? []).map((e) => {
-          const row = (
-            <Row
-              key={e.id}
-              icon={<DateTile date={e.date} />}
-              title={e.name}
-              sub={[e.venue, e.late_after && toCents(e.late_fine) > 0 && `${formatPeso(toCents(e.late_fine))} if late`, e.require_time_out && "Time Out required"].filter(Boolean).join(" · ") || undefined}
-              end={e.late_after && <Chip tone="brand">By {clockLabel(e.late_after)}</Chip>}
-            />
-          );
-          // Students have no event page; officers go straight to check-in.
-          return staff ? <Link key={e.id} href={`/events/${e.id}`} className="block hover:bg-surface">{row}</Link> : row;
-        })}
-      </List>
-    </Section>
-  );
-
-  const announcements = (
-    <Section title="Announcements" href="/announcements">
-      <List empty="No announcements yet.">
-        {(news ?? []).map((n) => (
-          <Link key={n.id} href={isStaff(role) ? `/announcements/${n.id}` : `/announcements#${n.id}`} className="block hover:bg-surface">
-            <Row icon={<IconTile icon={Megaphone} />} title={n.title} sub={n.body} />
-          </Link>
-        ))}
-      </List>
-    </Section>
-  );
+  const cash = toCents(a.income) - toCents(a.expenses);
+  const header = (title: string, actions?: React.ReactNode) => <PageHeader eyebrow={dateLabel()} title={title} actions={actions} />;
 
   // ── Student (member) home: what they owe comes first ──
   if (!staff) {
+    const last = myLast?.[0];
+    const latest = news?.[0];
     const spentRow = (e: NonNullable<typeof spent>[number]) => {
       const r = e.resolution as unknown as { number: number; series_year: number } | null;
       return (
@@ -140,192 +100,312 @@ export default async function DashboardPage() {
         />
       );
     };
-    const funds = (
-      <Section title="Council funds">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2"><Stat label="Cash on hand" cents={toCents(a.income) - toCents(a.expenses)} /></div>
-          <Stat label="Collected · this sem" cents={toCents(s.income)} />
-          <Stat label="Spent · this sem" cents={toCents(s.expenses)} />
-        </div>
-        <List empty="Nothing spent yet this semester.">{(spent ?? []).slice(0, 5).map(spentRow)}</List>
-        {(spent?.length ?? 0) > 5 && (
-          <details className="grid gap-2">
-            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-0.5 text-sm font-semibold text-brand-strong [&::-webkit-details-marker]:hidden">
-              Show all {spent!.length} expenses
-            </summary>
-            <List>{spent!.slice(5).map(spentRow)}</List>
-          </details>
-        )}
-      </Section>
-    );
     return (
-      <div className="mx-auto grid max-w-3xl gap-5">
-        {header}
-        {memberId ? (
-          owe > 0 ? (
-            <Hero tone="owed" label="You owe" cents={owe} note="Pay the Treasurer at the council office" />
+      <div className="mx-auto grid max-w-[1120px] gap-5">
+        {header(`Hi, ${firstName(fullName)}`)}
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {memberId ? (
+            <section className={`overflow-hidden rounded-hero bg-card shadow-card`}>
+              <div className={`p-[22px] ${owe > 0 ? "bg-owed-soft text-owed" : "bg-paid-soft text-paid"}`}>
+                <p className="text-[15px] font-bold">{owe > 0 ? "You owe" : "You are paid up"}</p>
+                <p className="text-[clamp(2.1rem,11vw,2.625rem)] leading-[1.05] font-extrabold tracking-[-0.03em] whitespace-nowrap tabular-nums md:text-[46px]">
+                  <CountUp cents={owe} />
+                </p>
+                <p className="mt-1.5 text-sm">{owe > 0 ? "Pay the Treasurer at the council office." : "Thank you!"}</p>
+              </div>
+              {(mine ?? []).map((o) => {
+                const i = o.event_id ? (o.description ?? "").indexOf(": ") : -1;
+                return (
+                  <div key={o.id} className="flex items-center gap-3 border-t px-[22px] py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold">{i > 0 ? o.description.slice(i + 2) : TYPE_LABEL[o.type] ?? o.type}</p>
+                      <p className="text-[13px] text-muted-foreground">
+                        {[o.due_date && `Due ${formatDate(o.due_date)}`, i > 0 ? `Fine · ${o.description.slice(0, i)}` : o.description].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <span className="text-[15px] font-bold whitespace-nowrap tabular-nums">{formatPeso(toCents(o.remaining))}</span>
+                  </div>
+                );
+              })}
+              {owe === 0 && last && (
+                <div className="flex items-center gap-2.5 border-t px-[22px] py-3.5">
+                  <Chip tone="paid">Paid</Chip>
+                  <span className="min-w-0 flex-1 text-sm font-semibold">
+                    {last.receipt_no ? <span className="font-mono">OR {last.receipt_no}</span> : "Last payment"} · {formatPeso(toCents(last.amount))} · {formatDate(last.paid_at)}
+                  </span>
+                </div>
+              )}
+            </section>
           ) : (
-            <Hero tone="paid" label="Your balance" cents={0} note="All paid. Thank you!" />
-          )
-        ) : (
-          <p className="rounded-2xl border bg-brand-soft p-4 text-sm">
-            We can&apos;t show your balance yet. Ask an officer to link {user.email ? <b className="break-all">{user.email}</b> : "your email"} to your name in the member list.
-          </p>
-        )}
-        {!!mine?.length && (
-          <List>
-            {mine.map((o) => {
-              const i = o.event_id ? (o.description ?? "").indexOf(": ") : -1;
-              return (
-                <Row
-                  key={o.id}
-                  icon={<IconTile icon={HandCoins} tone="owed" />}
-                  title={i > 0 ? o.description.slice(i + 2) : TYPE_LABEL[o.type] ?? o.type}
-                  // Due date first, so a narrow screen truncates the description, not the date.
-                  sub={[o.due_date && `Due ${formatDate(o.due_date)}`, i > 0 ? `Fine · ${o.description.slice(0, i)}` : o.description].filter(Boolean).join(" · ")}
-                  end={<Chip tone="owed">{formatPeso(toCents(o.remaining))}</Chip>}
-                />
-              );
-            })}
-          </List>
-        )}
-        <div className="grid gap-5 md:grid-cols-2">
-          {announcements}
-          {events}
-        </div>
-        {funds}
-      </div>
-    );
-  }
-
-  // ── Officer / admin home ──
-  const recent = [
-    ...(recentPay ?? []).map((p) => ({
-      id: p.id, date: p.paid_at as string, cents: toCents(p.amount), href: p.member_id ? `/members/${p.member_id}` : "/finance",
-      title: p.type === "contribution" ? "Contribution" : "Payment received",
-      sub: [p.member_id ? name.get(p.member_id) : p.description, formatDate(p.paid_at)].filter(Boolean).join(" · "),
-    })),
-    ...(recentExp ?? []).map((e) => ({ id: e.id, date: e.date as string, cents: -toCents(e.amount), title: e.description as string, sub: `Expense · ${formatDate(e.date)}`, href: "/expenses" })),
-  ].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 5);
-
-  return (
-    <div className="mx-auto grid max-w-6xl gap-5">
-      {header}
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-stretch">
-        <Hero label="Cash on hand" cents={toCents(a.income) - toCents(a.expenses)} note={<><ArrowDownLeft className="size-4" aria-hidden />{formatPeso(weekIn)} in the last 7 days</>} />
-        <div className="grid grid-cols-2 gap-3">
-          <Stat label="Income · this sem" cents={toCents(s.income)} href="/finance" />
-          <Stat label="Expenses · this sem" cents={toCents(s.expenses)} href="/expenses" />
-          <Stat label="Unpaid" cents={unpaid} tone="owed" href="/finance#unpaid" />
-          <Stat label="Events · this sem" value={String(eventCount ?? 0)} href="/events" />
-        </div>
-      </div>
-
-      {isStaff(role) && <QuickActions
-        items={[
-          { href: unpaid > 0 ? "/finance#unpaid" : "/finance", label: "Record payment", icon: HandCoins },
-          { href: "/finance?charge=1", label: "Charge", icon: Plus },
-          { href: "/events", label: "New event", icon: CalendarDays },
-          { href: "/announcements", label: "Announce", icon: Megaphone },
-        ]}
-      />}
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="grid content-start gap-5">
-          {!!auditor && !!toCertify && (
-            <Section title="To certify" href="/expenses" linkLabel="Expenses">
-              <List>
-                <Link href="/expenses" className="block hover:bg-surface">
-                  <Row
-                    icon={<IconTile icon={ArrowUpRight} tone="owed" />}
-                    title={`${toCertify} expense${toCertify === 1 ? "" : "s"} waiting for your check`}
-                    sub="As Auditor, certify each one is correct"
-                  />
-                </Link>
-              </List>
-            </Section>
+            <p className={`${card} p-5 text-sm`}>
+              We can&apos;t show your balance yet. Ask an officer to link {user.email ? <b className="break-all">{user.email}</b> : "your email"} to your name in the member list.
+            </p>
           )}
-          {!!dueReminders?.length && (
-            <Section title="Post today" href="/reminders" linkLabel="Reminders">
-              <List>
-                {dueReminders.map((r) => (
+          <div className="grid gap-4">
+            <Section title="Coming up">
+              <List empty="No upcoming events.">
+                {(upcoming ?? []).map((e) => (
                   <Row
-                    key={r.id}
-                    icon={<IconTile icon={Megaphone} />}
-                    title={(r.event as unknown as { name: string } | null)?.name ?? "Reminder"}
-                    sub={`${r.platform}${r.due_date < today ? " · overdue" : ""}`}
-                    end={<CopyButton text={r.caption} />}
+                    key={e.id}
+                    icon={<DateTile date={e.date} />}
+                    title={e.name}
+                    sub={[e.venue, e.late_after && toCents(e.late_fine) > 0 && `${formatPeso(toCents(e.late_fine))} if late`, e.require_time_out && "Time Out required"].filter(Boolean).join(" · ") || undefined}
+                    end={e.late_after && <Chip tone="brand">By {clockLabel(e.late_after)}</Chip>}
                   />
                 ))}
               </List>
             </Section>
-          )}
-          <Section title="Recent" href="/finance">
-            <List empty="No transactions yet.">
-              {recent.map((t) => (
-                <Link key={t.id} href={t.href} className="block hover:bg-surface">
-                  <Row
-                    icon={<IconTile icon={t.cents < 0 ? ArrowUpRight : ArrowDownLeft} tone={t.cents < 0 ? "owed" : "paid"} />}
-                    title={t.title}
-                    sub={t.sub}
-                    end={
-                      <span className={`font-bold whitespace-nowrap tabular-nums ${t.cents < 0 ? "" : "text-paid"}`}>
-                        {t.cents < 0 ? `−${formatPeso(-t.cents)}` : `+${formatPeso(t.cents)}`}
-                      </span>
-                    }
-                  />
-                </Link>
-              ))}
-            </List>
-          </Section>
+            {latest && (
+              <Link href={`/announcements#${latest.id}`} className={`${card} block px-5 py-4 hover:ring-2 hover:ring-brand-soft`}>
+                <p className="text-[13px] text-muted-foreground">Announcement · {formatDate(latest.created_at)}</p>
+                <p className="mt-0.5 text-base font-bold">{latest.title}</p>
+                <p className="mt-1 line-clamp-3 text-sm whitespace-pre-line text-ink-2">{latest.body}</p>
+              </Link>
+            )}
+          </div>
         </div>
-        <div className="grid content-start gap-5">
-          {role === "admin" && (noAuditor || vacant.length > 0) && (
-            <Section title="Set up">
-              <List>
-                {noAuditor && (
-                  <Link href="/settings" className="block hover:bg-surface">
-                    <Row icon={<IconTile icon={UserRoundX} tone="owed" />} title="No Auditor position" sub="Add one in Settings so expenses can be certified" />
+        <Section title="Council funds">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2"><Stat label="Cash on hand" cents={cash} /></div>
+            <Stat label="Collected · this sem" cents={toCents(s.income)} />
+            <Stat label="Spent · this sem" cents={toCents(s.expenses)} />
+          </div>
+          <List empty="Nothing spent yet this semester.">{(spent ?? []).slice(0, 5).map(spentRow)}</List>
+          {(spent?.length ?? 0) > 5 && (
+            <details className="grid gap-2">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-0.5 text-sm font-semibold text-brand-strong [&::-webkit-details-marker]:hidden">
+                Show all {spent!.length} expenses
+              </summary>
+              <List>{spent!.slice(5).map(spentRow)}</List>
+            </details>
+          )}
+        </Section>
+      </div>
+    );
+  }
+
+  // ── Officer / admin / adviser home ──
+  const name = new Map((people ?? []).map((p) => [p.id as string, p.full_name as string]));
+  const unpaid = Object.values(a.unpaid_by_type).reduce((t, v) => t + toCents(v), 0);
+
+  // Money in per week, oldest first; the last bar is the past 7 days.
+  const weeks = Array<number>(14).fill(0);
+  for (const p of paidRecent ?? []) {
+    const i = 13 - Math.floor((now - Date.parse(p.paid_at)) / WEEK);
+    if (i >= 0) weeks[i] += toCents(p.amount);
+  }
+  const peak = Math.max(...weeks, 1);
+
+  // Unpaid grouped by person, biggest first: one row per member, not per charge.
+  const byMember = new Map<string, { cents: number; items: { type: string; description: string | null }[] }>();
+  for (const o of owing ?? []) {
+    const cur = byMember.get(o.member_id) ?? { cents: 0, items: [] };
+    cur.cents += toCents(o.remaining);
+    cur.items.push(o);
+    byMember.set(o.member_id, cur);
+  }
+  const topOwing = [...byMember].sort((x, y) => y[1].cents - x[1].cents).slice(0, 4);
+
+  const held = (semEvents ?? []).filter((e) => e.date < today).length;
+  const coming = (semEvents?.length ?? 0) - held;
+  const or = lastOr?.[0];
+
+  // Fines each past event would create, so "Generate" can say how many and how much.
+  const fineEvents = needFines ?? [];
+  const { data: att } = fineEvents.length
+    ? await supabase.from("attendance").select("event_id, member_id, time_in, time_out, source").in("event_id", fineEvents.map((e) => e.id))
+    : { data: [] as Att[] };
+  const officers = new Set((terms ?? []).map((t) => t.member_id as string));
+  const roster = (people ?? []).map((p) => ({ id: p.id as string, active: p.active as boolean, officer: officers.has(p.id) }));
+  const attBy = new Map<string, Map<string, Att>>();
+  for (const r of (att ?? []) as Att[]) {
+    if (!attBy.has(r.event_id)) attBy.set(r.event_id, new Map());
+    attBy.get(r.event_id)!.set(r.member_id, r);
+  }
+
+  // Captions due to post, one line per event.
+  const toPost = new Map<string, { platforms: string[]; overdue: boolean }>();
+  for (const r of reminders ?? []) {
+    const ev = (r.event as unknown as { name: string } | null)?.name ?? "Reminder";
+    const cur = toPost.get(ev) ?? { platforms: [], overdue: false };
+    cur.platforms.push(r.platform);
+    cur.overdue ||= r.due_date < today;
+    toPost.set(ev, cur);
+  }
+
+  // Admin only: gaps that stop reports and certification from working.
+  const filled = new Set((terms ?? []).map((t) => t.position as string));
+  const vacant = role === "admin" && semester ? org.officer_positions.filter((p) => !filled.has(p)) : [];
+  const noAuditor = role === "admin" && !org.officer_positions.some((p) => /auditor/i.test(p));
+
+  type Item = { key: string; title: string; sub: string; href?: string; end?: React.ReactNode };
+  const agenda: Item[] = [
+    ...fineEvents.map((e) => {
+      const { count, total } = finesDue(
+        e,
+        { officer: toCents(e.officer_fine), member: toCents(e.member_fine), late: toCents(e.late_fine) },
+        roster,
+        attBy.get(e.id) ?? new Map(),
+      );
+      const warn = attBy.has(e.id) ? "" : "No attendance recorded yet. ";
+      return {
+        key: e.id,
+        title: `Fine ${e.name}`,
+        sub: `${formatDate(e.date)} · ${count ? `${count} fine${count === 1 ? "" : "s"} · ${formatPeso(total)}` : "no one to fine"}`,
+        ...(canAct
+          ? {
+              end: (
+                <ActionButton
+                  action={generateFines.bind(null, e.id)}
+                  confirmText={`${warn}Create ${count} fine${count === 1 ? "" : "s"} totaling ${formatPeso(total)} for ${e.name} and lock its attendance?`}
+                >
+                  Generate
+                </ActionButton>
+              ),
+            }
+          : { href: `/events/${e.id}` }),
+      };
+    }),
+    ...[...toPost].map(([ev, r]) => ({
+      key: `post-${ev}`,
+      title: `Post ${ev}`,
+      sub: `${r.platforms.join(" + ")}${r.overdue ? " · overdue" : ""}`,
+      href: "/reminders",
+    })),
+    ...(auditor && toCertify
+      ? [{ key: "certify", title: "Certify expenses", sub: `${toCertify} waiting for your check`, href: "/expenses" }]
+      : []),
+    ...(noAuditor ? [{ key: "auditor", title: "Add an Auditor position", sub: "Needed so expenses can be certified", href: "/settings" }] : []),
+    ...(vacant.length ? [{ key: "vacant", title: `Fill ${vacant.join(", ")}`, sub: "Reports print officers' names for signing", href: "/officers" }] : []),
+  ];
+
+  return (
+    <div className="mx-auto grid max-w-[1120px] gap-5">
+      {header(
+        `${greeting()}, ${firstName(fullName)}`,
+        canAct && (
+          <>
+            <LinkButton href={unpaid > 0 ? "/finance#unpaid" : "/finance"} variant="primary">Record payment</LinkButton>
+            <LinkButton href="/events">New event</LinkButton>
+            <LinkButton href="/announcements">Announce</LinkButton>
+          </>
+        ),
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Hero label="Cash on hand" tag={semester?.name} cents={cash} note={`${formatPeso(weeks[13]!)} received this week`}>
+          <div role="img" aria-label="Money received per week, last 14 weeks" className="mt-3.5 flex h-[72px] items-end gap-[5px]">
+            {weeks.map((w, i) => (
+              <span
+                key={i}
+                title={formatPeso(w)}
+                style={{ height: `${Math.max(6, Math.round((w / peak) * 100))}%` }}
+                className={`flex-1 rounded-t-[5px] rounded-b-[2px] ${i === 13 ? "bg-current" : "bg-current/25"}`}
+              />
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Link href="/finance" className="rounded-[14px] bg-current/12 px-3 py-2.5">
+              <span className="block text-xs opacity-75">Income · this sem</span>
+              <span className="block text-[15px] font-bold tabular-nums">{formatPeso(toCents(s.income))}</span>
+            </Link>
+            <Link href="/expenses" className="rounded-[14px] bg-current/12 px-3 py-2.5">
+              <span className="block text-xs opacity-75">Expenses · this sem</span>
+              <span className="block text-[15px] font-bold tabular-nums">({formatPeso(toCents(s.expenses))})</span>
+            </Link>
+          </div>
+        </Hero>
+        <div className="grid grid-cols-2 gap-3">
+          <Stat
+            label="Unpaid"
+            cents={unpaid}
+            tone="owed"
+            href="/finance#unpaid"
+            sub={byMember.size ? `${byMember.size} member${byMember.size === 1 ? "" : "s"} owe` : "Everyone is paid up"}
+          />
+          <Stat label="Last OR" mono value={or?.receipt_no ?? "—"} sub={or ? `${formatDate(or.paid_at)} · ${name.get(or.member_id) ?? "payment"}` : "None recorded yet"} />
+          <Stat label="Events" value={`${held} held`} href="/events" sub={coming ? `${coming} coming up` : "None coming up"} />
+          {canAct ? (
+            <Stat
+              label="Post today"
+              tone="brand"
+              value={String(reminders?.length ?? 0)}
+              href="/reminders"
+              sub={toPost.size ? [...toPost.keys()].join(", ") : "Nothing due"}
+            />
+          ) : (
+            <Stat label="Spent · this sem" cents={toCents(s.expenses)} href="/expenses" />
+          )}
+        </div>
+      </div>
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <section className={`${card} px-5 pt-4 pb-2`}>
+          <div className="flex items-baseline justify-between pb-1">
+            <h2 className="font-serif text-[19px] font-bold">Order of business</h2>
+            <span className="text-[13px] text-muted-foreground">Today</span>
+          </div>
+          {agenda.length ? (
+            <ol>
+              {agenda.map((it, i) => {
+                const body = (
+                  <>
+                    <span aria-hidden className="w-7 flex-none font-serif text-lg font-bold text-brand-strong">{ROMAN[i] ?? i + 1}.</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-bold">{it.title}</span>
+                      <span className="block text-[13px] text-muted-foreground">{it.sub}</span>
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={it.key} className="border-b last:border-0">
+                    {it.href ? (
+                      <Link href={it.href} className="flex items-center gap-3 py-3">
+                        {body}
+                        <ChevronRight className="size-4 flex-none text-faint" aria-hidden />
+                      </Link>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-3 py-3">
+                        {body}
+                        {it.end}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">Nothing on the agenda. Every past event has its fines and every caption is posted.</p>
+          )}
+        </section>
+
+        <section className={`${card} px-2 pt-4 pb-2`}>
+          <div className="flex items-baseline justify-between px-3 pb-1">
+            <h2 className="font-serif text-[19px] font-bold">Owe the most</h2>
+            <Link href="/finance#unpaid" className="-my-3 inline-flex min-h-11 items-center text-[13px] font-bold text-brand-strong">See all</Link>
+          </div>
+          {topOwing.length ? (
+            topOwing.map(([id, m]) => (
+              <div key={id} className="flex items-center gap-3 rounded-2xl px-3 py-2">
+                <Initials name={name.get(id) ?? "?"} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-semibold">{name.get(id) ?? "Member"}</p>
+                  <p className="truncate text-[13px] text-muted-foreground">
+                    {m.items.length === 1 ? [TYPE_LABEL[m.items[0]!.type], m.items[0]!.description].filter(Boolean).join(" · ") : `${m.items.length} unpaid items`}
+                  </p>
+                </div>
+                <span className="text-[15px] font-bold whitespace-nowrap text-owed tabular-nums">{formatPeso(m.cents)}</span>
+                {canAct && (
+                  <Link href={`/members/${id}`} className="inline-flex h-11 items-center rounded-full bg-foreground px-3.5 text-[13px] font-bold text-background">
+                    Record
                   </Link>
                 )}
-                {vacant.length > 0 && (
-                  <Link href="/officers" className="block hover:bg-surface">
-                    <Row icon={<IconTile icon={UserRoundX} tone="owed" />} title={`Not filled: ${vacant.join(", ")}`} sub="Reports print these officers' names for signing" />
-                  </Link>
-                )}
-              </List>
-            </Section>
+              </div>
+            ))
+          ) : (
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">Everyone is paid up.</p>
           )}
-          <Section title="Needs attention" href="/finance" linkLabel="Finance">
-            <List empty="Nothing waiting. Everyone is paid up and every past event has its fines.">
-              {[
-              ...(needFines ?? []).map((e) => (
-                <Link key={e.id} href={`/events/${e.id}`} className="block hover:bg-surface">
-                  <Row icon={<IconTile icon={CalendarX} tone="owed" />} title={e.name} sub={`${formatDate(e.date)} · fines not generated yet`} end={<Chip tone="owed">Needs fines</Chip>} />
-                </Link>
-              )),
-              ...topOwing.map(([id, m]) => (
-                <Link key={id} href={`/members/${id}`} className="block hover:bg-surface">
-                  <Row
-                    icon={<Initials name={name.get(id) ?? "?"} />}
-                    title={name.get(id) ?? "Member"}
-                    sub={m.items.length === 1 ? [TYPE_LABEL[m.items[0]!.type], m.items[0]!.description].filter(Boolean).join(" · ") : `${m.items.length} unpaid items`}
-                    end={<Chip tone="owed">{formatPeso(m.cents)}</Chip>}
-                  />
-                </Link>
-              )),
-              ]}
-            </List>
-          </Section>
-          {events}
-          {memberId && owe > 0 && (
-            <Section title="Your own balance">
-              <List>
-                <Row icon={<IconTile icon={ScrollText} tone="owed" />} title="You owe" end={<Chip tone="owed">{formatPeso(owe)}</Chip>} />
-              </List>
-            </Section>
-          )}
-        </div>
+        </section>
       </div>
     </div>
   );

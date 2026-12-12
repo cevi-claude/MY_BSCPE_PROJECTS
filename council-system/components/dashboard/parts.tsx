@@ -4,8 +4,9 @@ import { CountUp } from "@/components/ui/count-up";
 
 // Building blocks of the dashboard. Brand colours come from CSS tokens set per council (lib/brand.ts).
 
-export function Hero({ label, cents, note, tone = "brand", children }: {
+export function Hero({ label, tag, cents, note, tone = "brand", children }: {
   label: string;
+  tag?: string; // small mono label on the right, e.g. the semester
   cents: number;
   note?: React.ReactNode;
   tone?: "brand" | "owed" | "paid";
@@ -19,43 +20,44 @@ export function Hero({ label, cents, note, tone = "brand", children }: {
   }[tone];
   return (
     <section className={`relative overflow-hidden rounded-hero p-6 ${cls}`}>
-      <p className="text-sm font-medium opacity-85">{label}</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-medium opacity-85">{label}</p>
+        {tag && <p className="truncate font-mono text-[11px] font-medium uppercase opacity-70">{tag}</p>}
+      </div>
       <p className="text-[clamp(2.1rem,11vw,2.625rem)] leading-[1.05] font-extrabold tracking-[-0.035em] whitespace-nowrap tabular-nums md:text-[46px]">
         <CountUp cents={cents} />
       </p>
-      {note && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-current/40 px-3 py-1 text-sm">{note}</p>}
+      {note && <p className="mt-1 flex items-center gap-1.5 text-[13px] opacity-80">{note}</p>}
       {children}
     </section>
   );
 }
 
-// tone="owed" turns the number red only when there is something owed: ₱0.00 stays calm.
-export function Stat({ label, cents, value, tone, href }: { label: string; cents?: number; value?: string; tone?: "owed"; href?: string }) {
+// KPI tile: label, figure, one line of context. tone="owed" fills it with the owed colours only when
+// something is owed (₱0.00 stays calm); "brand" uses the tint. mono: OR numbers and similar.
+export function Stat({ label, cents, value, sub, tone, mono, href }: {
+  label: string;
+  cents?: number;
+  value?: string;
+  sub?: React.ReactNode;
+  tone?: "owed" | "brand";
+  mono?: boolean;
+  href?: string;
+}) {
+  const owed = tone === "owed" && (cents ?? 0) > 0;
+  const fill = owed ? "bg-owed-soft text-owed" : tone === "brand" ? "bg-brand-soft text-brand-strong" : "bg-card shadow-card";
+  const soft = owed || tone === "brand" ? "" : "text-muted-foreground";
   const body = (
     <>
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className={`text-xl font-extrabold whitespace-nowrap tabular-nums ${tone === "owed" && (cents ?? 0) > 0 ? "text-owed" : ""}`}>
+      <p className={mono ? "font-mono text-[10px] font-semibold tracking-[.08em] text-faint uppercase" : `text-[13px] font-bold ${soft}`}>{label}</p>
+      <p className={mono ? "font-mono text-[26px] leading-tight font-semibold" : "text-[22px] leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap tabular-nums"}>
         {value ?? <CountUp cents={cents ?? 0} />}
       </p>
+      {sub && <p className={`truncate text-xs ${soft}`}>{sub}</p>}
     </>
   );
-  const cls = "rounded-tile bg-card p-4 shadow-card";
-  return href ? <Link href={href} className={`${cls} block hover:ring-2 hover:ring-brand-soft`}>{body}</Link> : <div className={cls}>{body}</div>;
-}
-
-export function QuickActions({ items }: { items: { href: string; label: string; icon: LucideIcon }[] }) {
-  return (
-    <nav aria-label="Quick actions" className="grid grid-cols-4 gap-2 sm:max-w-md">
-      {items.map(({ href, label, icon: Icon }) => (
-        <Link key={label} href={href} className="flex flex-col items-center gap-1.5 rounded-xl py-1 text-center text-xs font-semibold">
-          <span className="grid size-13 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
-            <Icon className="size-[22px]" aria-hidden />
-          </span>
-          {label}
-        </Link>
-      ))}
-    </nav>
-  );
+  const cls = `flex min-w-0 flex-col justify-between gap-2.5 rounded-[22px] p-4 ${fill}`;
+  return href ? <Link href={href} className={`${cls} hover:ring-2 hover:ring-brand-soft`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
 export function Section({ title, href, linkLabel, id, children }: { title: string; href?: string; linkLabel?: string; id?: string; children: React.ReactNode }) {
@@ -113,9 +115,9 @@ const day = new Intl.DateTimeFormat("en-PH", { day: "numeric", timeZone: "Asia/M
 export function DateTile({ date }: { date: string }) {
   const d = new Date(`${date}T00:00:00+08:00`);
   return (
-    <span className="grid w-12 flex-none rounded-xl bg-primary py-1.5 text-center leading-tight text-primary-foreground">
-      <span className="text-[11px] font-semibold uppercase">{mon.format(d)}</span>
-      <span className="text-xl font-extrabold">{day.format(d)}</span>
+    <span className="grid h-[52px] w-12 flex-none content-center gap-0.5 rounded-xl bg-brand-soft text-center leading-none text-brand-strong">
+      <span className="text-[11px] font-bold uppercase">{mon.format(d)}</span>
+      <span className="text-[19px] font-extrabold">{day.format(d)}</span>
     </span>
   );
 }

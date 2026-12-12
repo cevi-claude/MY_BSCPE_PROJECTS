@@ -4,7 +4,8 @@ import { X } from "lucide-react";
 
 // Shared page chrome: header and "button that opens a form" panels. The back link lives in the top bar.
 
-export function PageHeader({ title, sub, actions }: {
+export function PageHeader({ eyebrow, title, sub, actions }: {
+  eyebrow?: React.ReactNode; // small line above the title: a date, a semester
   title: React.ReactNode;
   sub?: React.ReactNode;
   actions?: React.ReactNode;
@@ -13,6 +14,7 @@ export function PageHeader({ title, sub, actions }: {
     <div className="grid gap-1">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
+          {eyebrow && <p className="text-sm text-muted-foreground">{eyebrow}</p>}
           <h1 className="text-[26px] leading-tight font-extrabold tracking-[-0.02em] text-balance md:text-[30px]">{title}</h1>
           {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
         </div>

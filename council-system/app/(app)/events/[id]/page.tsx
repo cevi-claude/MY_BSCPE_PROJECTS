@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
-import { clockLabel, fineCents, isLate, isPresent } from "@/lib/attendance";
+import { clockLabel, finesDue, isLate, isPresent } from "@/lib/attendance";
 import { formatDate, formatPeso, toCents } from "@/lib/format";
 import { todayManila } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
@@ -60,10 +60,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const officerRate = toCents(event.officer_fine);
   const memberRate = toCents(event.member_fine);
   const lateRate = toCents(event.late_fine);
-  // Fines go to active members only, as in generate_event_fines().
-  const due = people.filter((p) => p.active).map((p) => fineCents(p.a, event, p.position ? officerRate : memberRate, lateRate)).filter((c) => c > 0);
-  const preview = due.length;
-  const previewTotal = due.reduce((s, c) => s + c, 0);
+  const rates = { officer: officerRate, member: memberRate, late: lateRate };
+  const { count: preview, total: previewTotal } = finesDue(event, rates, people.map((p) => ({ id: p.id, active: p.active, officer: !!p.position })), att);
   const fineTotal = (fines ?? []).reduce((s, f) => s + toCents(f.amount), 0);
   const paidFines = (fines ?? []).filter((f) => toCents(f.paid) > 0).length;
   const notYet = event.date > todayManila();

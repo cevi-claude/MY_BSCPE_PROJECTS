@@ -37,6 +37,21 @@ export function fineCents(
   return late + (noTimeOut(a, ev.require_time_out) && ev.half_fine_no_time_out ? Math.round(rateCents / 2) : rateCents);
 }
 
+// What generate_event_fines() would create: one fine per active member who owes something.
+// Used for the confirm text on the event page and on Home. Rates are in centavos.
+export function finesDue(
+  ev: { require_time_out: boolean; half_fine_no_time_out: boolean; date?: string; late_after?: string | null },
+  rates: { officer: number; member: number; late: number },
+  members: { id: string; active: boolean; officer: boolean }[],
+  att: Map<string, { time_in: string | null; time_out: string | null; source?: string | null }>,
+) {
+  const due = members
+    .filter((m) => m.active)
+    .map((m) => fineCents(att.get(m.id), ev, m.officer ? rates.officer : rates.member, rates.late))
+    .filter((c) => c > 0);
+  return { count: due.length, total: due.reduce((s, c) => s + c, 0) };
+}
+
 // Spec: lowercase, trimmed, collapsed spaces.
 export const normName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 

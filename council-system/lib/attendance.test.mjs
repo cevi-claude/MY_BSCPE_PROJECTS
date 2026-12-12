@@ -1,7 +1,7 @@
 // Run: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clockLabel, detectColumns, fineCents, isLate, isPresent, matchScans, noTimeOut, parseScanTime } from "./attendance.ts";
+import { clockLabel, detectColumns, fineCents, isLate, isPresent, matchScans, noTimeOut, parseScanTime, finesDue } from "./attendance.ts";
 
 test("parses export time formats as Asia/Manila", () => {
   assert.equal(parseScanTime("2026-12-05 07:52", "2026-12-05"), "2026-12-04T23:52:00.000Z");
@@ -88,4 +88,22 @@ test("late fine is added on top of whatever else the person owes", () => {
   assert.equal(fineCents({ ...scan("09:17", "x"), source: "manual" }, ev, 5000, 2000), 0); // manual: not late
   assert.equal(fineCents(scan("09:17", "x"), { ...ev, late_after: null }, 5000, 2000), 0); // no cutoff
   assert.equal(fineCents(scan("09:17", "x"), ev, 5000), 0); // no late fine set
+});
+
+test("finesDue: active members only, officer and member rates, late on top", () => {
+  const ev = { require_time_out: false, half_fine_no_time_out: false, date: "2026-12-05", late_after: "08:00" };
+  const rates = { officer: 5000, member: 2500, late: 1000 };
+  const members = [
+    { id: "a", active: true, officer: true }, // absent officer: 50
+    { id: "b", active: true, officer: false }, // absent member: 25
+    { id: "c", active: true, officer: false }, // present on time: 0
+    { id: "d", active: true, officer: false }, // present, late: 10
+    { id: "e", active: false, officer: false }, // inactive: never fined
+  ];
+  const att = new Map([
+    ["c", { time_in: "2026-12-05T07:50:00+08:00", time_out: null }],
+    ["d", { time_in: "2026-12-05T08:30:00+08:00", time_out: null }],
+  ]);
+  assert.deepEqual(finesDue(ev, rates, members, att), { count: 3, total: 8500 });
+  assert.deepEqual(finesDue(ev, rates, [], new Map()), { count: 0, total: 0 });
 });
