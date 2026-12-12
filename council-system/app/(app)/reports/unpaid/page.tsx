@@ -1,9 +1,9 @@
 import { Fragment } from "react";
-import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { formatPeso, toCents } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { ExportButtons } from "@/components/reports/export-buttons";
+import { ReportFrame } from "@/components/reports/report-frame";
 import { Letterhead, ReportSection, Signatures, reportTable } from "@/components/reports/letterhead";
 import { PrintButton } from "@/components/reports/print-button";
 
@@ -39,18 +39,19 @@ export default async function UnpaidReportPage() {
   const sections = Map.groupBy(rows, (r) => r.section || "No section");
 
   return (
-    <div className="mx-auto grid max-w-4xl grid-cols-1 text-neutral-900">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link href="/reports" className="text-sm text-muted-foreground hover:underline">← Reports</Link>
-        <div className="flex flex-wrap gap-2">
+    <ReportFrame
+      current="unpaid"
+      actions={
+        <>
           <ExportButtons
             filename={`${org.short_name} unpaid balances`}
             columns={["Name", "ID Number", "Section", "Dues (PHP)", "Fines (PHP)", "Collectibles (PHP)", "Total (PHP)"]}
             rows={rows.map((r) => [r.full_name, r.id_number, r.section, r.due / 100, r.fine / 100, r.collectible / 100, r.total / 100])}
           />
           <PrintButton />
-        </div>
-      </div>
+        </>
+      }
+    >
 
       <Letterhead org={org} title="Unpaid Balances" subtitle={`${rows.length} members · ${formatPeso(grand)} outstanding`} />
 
@@ -93,6 +94,6 @@ export default async function UnpaidReportPage() {
       </ReportSection>
 
       <Signatures people={[{ role: "Treasurer" }, { role: "Auditor" }, { role: "Adviser" }]} />
-    </div>
+    </ReportFrame>
   );
 }

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { clockLabel, isLate, isPresent, noTimeOut } from "@/lib/attendance";
@@ -6,6 +5,8 @@ import { formatDate, formatPeso, toCents } from "@/lib/format";
 import { todayManila } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import { ExportButtons } from "@/components/reports/export-buttons";
+import { LinkButton } from "@/components/ui/page";
+import { ReportFrame } from "@/components/reports/report-frame";
 import { Letterhead, ReportSection, Signatures, reportTable } from "@/components/reports/letterhead";
 import { PrintButton } from "@/components/reports/print-button";
 
@@ -83,18 +84,20 @@ export default async function AttendanceReportPage({ params }: PageProps<"/repor
   );
 
   return (
-    <div className="mx-auto grid max-w-4xl grid-cols-1 text-neutral-900">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link href={`/events/${event.id}`} className="text-sm text-muted-foreground hover:underline">← Event</Link>
-        <div className="flex flex-wrap gap-2">
+    <ReportFrame
+      current="attendance"
+      actions={
+        <>
           <ExportButtons
             filename={`${org.short_name} attendance ${event.name} ${event.date}`}
             columns={["Name", "ID Number", "Role", "Section", "Time In", "Time Out", "Status", "Fine (PHP)"]}
             rows={rows.map((r) => [r.full_name, r.id_number, r.role ?? "Member", r.section, time(r.time_in), time(r.time_out), status(r), r.fine / 100])}
           />
           <PrintButton />
-        </div>
-      </div>
+        </>
+      }
+      extra={<LinkButton href={`/events/${event.id}`}><span className="truncate">Open {event.name}</span></LinkButton>}
+    >
 
       <Letterhead
         org={org}
@@ -112,6 +115,6 @@ export default async function AttendanceReportPage({ params }: PageProps<"/repor
       <ReportSection title={`Members (${regulars.length})`}>{table(regulars, (r) => r.section)}</ReportSection>
 
       <Signatures people={[{ role: "Secretary" }, { role: "Prepared by" }, { role: "Adviser" }]} />
-    </div>
+    </ReportFrame>
   );
 }

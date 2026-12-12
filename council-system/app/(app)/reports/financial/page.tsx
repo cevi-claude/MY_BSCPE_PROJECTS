@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { SemesterChips } from "@/components/reports/semester-chips";
 import { requireRole } from "@/lib/auth";
 import { isPresent } from "@/lib/attendance";
@@ -6,6 +5,7 @@ import { formatDate, formatPeso, toCents } from "@/lib/format";
 import { NO_SEMESTER } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import { ExportButtons } from "@/components/reports/export-buttons";
+import { ReportFrame } from "@/components/reports/report-frame";
 import { Letterhead, ReportSection, Signatures, reportTable } from "@/components/reports/letterhead";
 import { PrintButton } from "@/components/reports/print-button";
 
@@ -96,14 +96,11 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
   }));
 
   return (
-    <div className="mx-auto grid max-w-4xl grid-cols-1 text-neutral-900">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link href="/reports" className="text-muted-foreground hover:underline">← Reports</Link>
-          <SemesterChips path="/reports/financial" semesters={semesters ?? []} current={semId} />
-        </div>
-        <PrintButton />
-      </div>
+    <ReportFrame
+      current="financial"
+      actions={<PrintButton />}
+      extra={(semesters ?? []).length > 1 && <SemesterChips path="/reports/financial" semesters={semesters ?? []} current={semId} />}
+    >
 
       <Letterhead
         org={org}
@@ -272,6 +269,6 @@ export default async function FinancialReportPage({ searchParams }: PageProps<"/
       <p className="mt-8 border-t pt-2 text-center text-[9px] text-neutral-500">
         {org.school_name} · {org.name} · System-generated report
       </p>
-    </div>
+    </ReportFrame>
   );
 }
