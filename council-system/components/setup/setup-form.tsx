@@ -9,6 +9,7 @@ import { FormStatus } from "@/components/ui/form-status";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Check } from "lucide-react";
 import { BrandPreview } from "./brand-preview";
 
 // June onward counts as the new academic year.
@@ -20,10 +21,10 @@ function currentAcademicYear() {
 
 function Section({ step, title, children }: { step?: number; title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="grid gap-3 rounded-2xl border bg-card p-4">
+    <fieldset className="grid gap-3 rounded-card bg-card p-5 shadow-card">
       {/* Floated so it sits inside the card like a heading, not on the border. */}
-      <legend className="float-left w-full text-sm font-semibold">
-        {step ? `${step}. ` : ""}
+      <legend className="float-left flex w-full items-center gap-2.5 text-[17px] font-bold">
+        {step && <span className="grid size-7 flex-none place-items-center rounded-full bg-brand-soft font-mono text-xs text-brand-strong">{step}</span>}
         {title}
       </legend>
       {children}
@@ -39,6 +40,9 @@ function Field({ id, label, children }: { id: string; label: string; children: R
     </div>
   );
 }
+
+// A few safe picks; the colour input beside them takes any other.
+const SWATCHES = ["#7a1f2b", "#4a2a79", "#1a3a7a", "#0f6b4f", "#9a5b00"];
 
 // Setup wizard (no org) or Settings (org given: prefilled, no term step, replaces logos).
 // currentLogos: public URLs of the saved logos (Settings), shown in the preview until replaced.
@@ -111,8 +115,21 @@ export function SetupForm({ org, currentLogos = [] }: { org?: Org; currentLogos?
 
       <Section step={n(4)} title="Brand colour">
         <Field id="brand_color" label="Used for the sidebar, buttons, and report headers">
-          <div className="flex items-center gap-3">
-            <input id="brand_color" name="brand_color" type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-11 w-16 cursor-pointer rounded-lg border" />
+          <div className="flex flex-wrap items-center gap-2.5">
+            {SWATCHES.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => { setColor(hex); setDirty(true); }}
+                aria-label={`Use ${hex}`}
+                aria-pressed={color.toLowerCase() === hex}
+                className="grid size-11 place-items-center rounded-[14px] text-white aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2 aria-pressed:ring-offset-card"
+                style={{ background: hex }}
+              >
+                {color.toLowerCase() === hex && <Check className="size-5" aria-hidden />}
+              </button>
+            ))}
+            <input id="brand_color" name="brand_color" type="color" value={color} onChange={(e) => setColor(e.target.value)} title="Any colour" className="h-11 w-14 cursor-pointer rounded-[14px] border bg-card p-1" />
             <span className="font-mono text-sm text-muted-foreground">{color}</span>
           </div>
         </Field>
@@ -166,8 +183,8 @@ export function SetupForm({ org, currentLogos = [] }: { org?: Org; currentLogos?
         </div>
       </Section>
 
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={pending}>{pending ? "Saving…" : org ? "Save settings" : "Create organization"}</Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" className="h-11 rounded-full px-5" disabled={pending}>{pending ? "Saving…" : org ? "Save settings" : "Create organization"}</Button>
         <FormStatus state={state} />
       </div>
       {!org && <p className="text-xs text-muted-foreground">Everything here can be changed later in Settings. You can add members after setup.</p>}
