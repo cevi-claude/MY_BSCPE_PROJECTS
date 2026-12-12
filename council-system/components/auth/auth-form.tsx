@@ -13,7 +13,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isSignup = mode === "signup";
 
   return (
-    <Card className="w-full max-w-sm">
+    <Card className="w-full max-w-[400px]">
       <CardHeader>
         <CardTitle>{isSignup ? "Create an account" : "Sign in"}</CardTitle>
       </CardHeader>
@@ -33,7 +33,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             <div className="flex items-center justify-between">
               <Label htmlFor="password">Password</Label>
               {!isSignup && (
-                <Link href="/forgot-password" className="-my-3 inline-flex min-h-11 items-center text-xs text-muted-foreground underline-offset-4 hover:underline">
+                <Link href="/forgot-password" className="-my-3 inline-flex min-h-11 items-center text-[13px] font-semibold text-brand-strong underline-offset-4 hover:underline">
                   Forgot password?
                 </Link>
               )}
@@ -49,12 +49,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </div>
           {state?.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
           {state?.notice && <p role="status" className="text-sm text-muted-foreground">{state.notice}</p>}
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" className="h-12 rounded-[14px] text-[15px] font-bold" disabled={pending}>
             {pending ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
           </Button>
           <p className="text-center text-sm text-muted-foreground">
             {isSignup ? "Already have an account? " : "New here? "}
-            <Link href={isSignup ? "/login" : "/signup"} className="-my-3 inline-flex min-h-11 items-center underline underline-offset-4">
+            <Link href={isSignup ? "/login" : "/signup"} className="-my-3 inline-flex min-h-11 items-center font-bold text-brand-strong underline-offset-4 hover:underline">
               {isSignup ? "Sign in" : "Create an account"}
             </Link>
           </p>

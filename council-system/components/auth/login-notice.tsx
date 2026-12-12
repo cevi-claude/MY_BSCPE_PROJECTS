@@ -13,7 +13,7 @@ export function LoginNotice() {
   const notice = NOTICES[useSearchParams().get("notice") ?? ""];
   if (!notice) return null;
   return (
-    <p role="status" className="w-full max-w-sm rounded-lg border bg-muted px-4 py-3 text-sm">
+    <p role="status" className="w-full max-w-sm rounded-tile bg-brand-soft px-4 py-3 text-sm font-medium text-brand-strong">
       {notice}
     </p>
   );

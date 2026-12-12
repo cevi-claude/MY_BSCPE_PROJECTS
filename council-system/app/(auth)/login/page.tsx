@@ -4,12 +4,15 @@ import { LoginNotice } from "@/components/auth/login-notice";
 
 export default function LoginPage() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-3 p-4">
+    <>
       {/* Reads ?notice= on the client, so the page itself stays static. */}
       <Suspense fallback={null}>
         <LoginNotice />
       </Suspense>
       <AuthForm mode="login" />
-    </main>
+      <p className="max-w-sm text-center text-[13px] text-muted-foreground">
+        Starting a new council? Create an account first. Setting up the council comes right after.
+      </p>
+    </>
   );
 }

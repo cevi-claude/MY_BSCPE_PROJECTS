@@ -17,7 +17,7 @@ function Status({ state }: { state: { error?: string; notice?: string } | null }
 export function ForgotPasswordForm() {
   const [state, action, pending] = useActionState(requestPasswordReset, null);
   return (
-    <Card className="w-full max-w-sm">
+    <Card className="w-full max-w-[400px]">
       <CardHeader>
         <CardTitle>Reset your password</CardTitle>
       </CardHeader>
@@ -28,9 +28,9 @@ export function ForgotPasswordForm() {
             <Input id="email" name="email" type="email" autoComplete="email" required />
           </div>
           <Status state={state} />
-          <Button type="submit" disabled={pending}>{pending ? "Sending…" : "Send reset link"}</Button>
+          <Button type="submit" className="h-12 rounded-[14px] text-[15px] font-bold" disabled={pending}>{pending ? "Sending…" : "Send reset link"}</Button>
           <p className="text-center text-sm text-muted-foreground">
-            <Link href="/login" className="-my-3 inline-flex min-h-11 items-center underline underline-offset-4">Back to sign in</Link>
+            <Link href="/login" className="-my-3 inline-flex min-h-11 items-center font-bold text-brand-strong underline-offset-4 hover:underline">Back to sign in</Link>
           </p>
         </form>
       </CardContent>
@@ -41,7 +41,7 @@ export function ForgotPasswordForm() {
 export function NewPasswordForm({ email }: { email: string }) {
   const [state, action, pending] = useActionState(updatePassword, null);
   return (
-    <Card className="w-full max-w-sm">
+    <Card className="w-full max-w-[400px]">
       <CardHeader>
         <CardTitle>Set a new password</CardTitle>
         <p className="text-sm text-muted-foreground">{email}</p>
@@ -59,7 +59,7 @@ export function NewPasswordForm({ email }: { email: string }) {
             <Input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={8} required />
           </div>
           <Status state={state} />
-          <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save new password"}</Button>
+          <Button type="submit" className="h-12 rounded-[14px] text-[15px] font-bold" disabled={pending}>{pending ? "Saving…" : "Save new password"}</Button>
         </form>
       </CardContent>
     </Card>

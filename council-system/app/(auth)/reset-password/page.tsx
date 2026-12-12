@@ -9,8 +9,8 @@ export default async function ResetPasswordPage() {
   const user = await getUser();
   if (!user) redirect("/login?notice=reset-failed");
   return (
-    <main className="flex flex-1 items-center justify-center p-4">
+    <>
       <NewPasswordForm email={user.email ?? ""} />
-    </main>
+    </>
   );
 }
