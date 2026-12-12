@@ -88,8 +88,11 @@
 .dark {
   color-scheme: dark;
 }
+/* .scheme-light: white paper inside night mode. light-dark() resolves where it is declared, so the
+   tokens are declared again on the paper, where color-scheme is light. */
 :root,
-[data-brand] {
+[data-brand],
+.scheme-light {
   --background: light-dark(color-mix(in oklch, var(--brand) 4%, #f5f6f8), #0f1115);
   --foreground: light-dark(#14171f, #eceef2);
   --card: light-dark(#ffffff, #181b21);
@@ -98,7 +101,8 @@
   --popover-foreground: var(--foreground);
   --ink-2: light-dark(#3b414d, #c3c8d1);
   --muted-foreground: light-dark(#5f6673, #9aa1ad);
-  --faint: light-dark(#8a909b, #7c8390);
+  /* The handoff's #8a909b is only 3.2:1 on white: too faint for small text. */
+  --faint: light-dark(#6c727e, #7c8390);
   --border: light-dark(#eceef3, #252a32);
   --input: light-dark(#dfe1ea, #343a45);
   --field: light-dark(#ffffff, #1f232a);

@@ -26,7 +26,8 @@ export function ReportTabs({ current }: { current: ReportTab }) {
 }
 
 // A report on screen: tabs and actions above, the report itself on a white A4-like sheet.
-// The sheet stays white at night (it is what prints) and drops its frame when printed.
+// The sheet stays white at night (it is what prints): scheme-light makes every token inside it, buttons
+// included, resolve to its light value. It drops its frame when printed.
 export function ReportFrame({ current, actions, extra, children }: {
   current: ReportTab;
   actions?: React.ReactNode; // export / print pills
@@ -40,7 +41,7 @@ export function ReportFrame({ current, actions, extra, children }: {
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
       {extra && <div className="flex min-w-0 flex-wrap items-center gap-2 *:max-w-full print:hidden">{extra}</div>}
-      <article className="grid min-w-0 grid-cols-1 rounded-md bg-white px-4 py-6 text-neutral-900 shadow-[0_10px_30px_-12px_rgb(20_23_31/0.35)] sm:px-9 sm:py-9 print:block print:rounded-none print:p-0 print:shadow-none">
+      <article className="grid min-w-0 grid-cols-1 rounded-md bg-white scheme-light px-4 py-6 text-neutral-900 shadow-[0_10px_30px_-12px_rgb(20_23_31/0.35)] sm:px-9 sm:py-9 print:block print:rounded-none print:p-0 print:shadow-none">
         {children}
       </article>
     </div>

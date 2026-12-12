@@ -32,7 +32,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${figtree.variable} ${serif.variable} ${mono.variable} h-full antialiased`}
+      suppressHydrationWarning // the script below adds "dark" before React hydrates
     >
+      <head>
+        {/* Before first paint: a saved choice wins, otherwise follow the device. No flash of light. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

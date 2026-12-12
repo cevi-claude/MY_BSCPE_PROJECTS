@@ -22,7 +22,7 @@ export function BrandPreview({ color, logos, shortName }: { color: string; logos
           <span className="px-2 py-1 opacity-90">Events</span>
         </div>
       </div>
-      <div className="grid content-start gap-2 rounded-2xl bg-surface p-3">
+      <div className="grid content-start gap-2 rounded-2xl bg-surface p-3 scheme-light">
         <div className="rounded-2xl p-4" style={{ background: `linear-gradient(135deg, ${p.brand}, ${p.deep})`, color: p.ink }}>
           <p className="text-xs opacity-85">Cash on hand</p>
           <p className="text-2xl font-extrabold tabular-nums">₱12,450.00</p>

@@ -25,7 +25,7 @@ function Signer({ name, role }: { name: string; role: string }) {
 export function ResolutionDocument({ header, r }: { header: React.ReactNode; r: ResolutionDoc }) {
   return (
     <div className="rounded-2xl bg-surface sm:p-6 print:bg-transparent print:p-0">
-    <article className="mx-auto max-w-3xl rounded-2xl bg-white p-4 font-serif sm:rounded-none sm:p-6 text-[13px] leading-relaxed text-neutral-900 shadow-sm print:p-0 print:shadow-none">
+    <article className="mx-auto max-w-3xl rounded-2xl bg-white p-4 scheme-light font-serif sm:rounded-none sm:p-6 text-[13px] leading-relaxed text-neutral-900 shadow-sm print:p-0 print:shadow-none">
       {header}
       <h2 className="mb-5 text-center text-sm font-bold uppercase">{r.title}</h2>
 

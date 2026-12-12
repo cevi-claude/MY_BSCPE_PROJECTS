@@ -7,6 +7,7 @@ import { ChevronLeft, Ellipsis, LogOut } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import type { Role } from "@/lib/auth";
 import { NAV_GROUPS, backFor, canSee, isActive, tabsFor } from "./nav-items";
+import { NightToggle } from "./night-toggle";
 
 const glass = "bg-glass backdrop-blur-[16px] backdrop-saturate-[1.4]";
 
@@ -108,6 +109,7 @@ export function TopBar({ logo, short, me, semester, canSeeSemesters }: {
             <p className="text-sm leading-tight font-bold">{me.name}</p>
             <p className="text-xs text-muted-foreground">{me.position}</p>
           </div>
+          <NightToggle className="grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-muted" />
           <form action={signOut}>
             <button className="grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Sign out" title="Sign out">
               <LogOut className="size-[18px]" aria-hidden />
@@ -162,7 +164,8 @@ export function BottomNav({ role }: { role: Role }) {
                 </Link>
               ))}
             </div>
-            <form action={signOut} className="mt-2">
+            <NightToggle label className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-muted text-sm font-bold" />
+            <form action={signOut}>
               <button className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-input text-sm font-bold">
                 <LogOut className="size-4" aria-hidden /> Sign out
               </button>

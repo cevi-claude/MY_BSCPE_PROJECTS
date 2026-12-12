@@ -149,7 +149,7 @@ export function SetupForm({ org, currentLogos = [] }: { org?: Org; currentLogos?
           />
         </Field>
         {noAuditor && (
-          <p className="text-sm text-amber-700 dark:text-amber-400">
+          <p className="text-sm text-warn">
             No Auditor in this list. The Auditor certifies expenses, so add one (any position with &ldquo;Auditor&rdquo; in its name).
           </p>
         )}

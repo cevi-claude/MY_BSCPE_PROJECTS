@@ -71,7 +71,7 @@ function PaymentForm({ member, charges, nextOr, close }: { member: Member; charg
           {member.meta && <p className="truncate text-[13px] text-muted-foreground">{member.meta}</p>}
         </div>
         {done ? (
-          <span aria-hidden className="pop grid size-10 flex-none place-items-center rounded-full bg-paid text-white">
+          <span aria-hidden className="pop grid size-10 flex-none place-items-center rounded-full bg-paid text-paid-soft">
             <Check className="size-5" strokeWidth={3} />
           </span>
         ) : (
@@ -148,7 +148,7 @@ function PaymentForm({ member, charges, nextOr, close }: { member: Member; charg
       <button
         type="submit"
         disabled={pending || done || !picked.size || cents <= 0 || cents > owed}
-        className={`h-[54px] rounded-2xl text-base font-bold transition-colors ${done ? "bg-paid text-white" : "bg-primary text-primary-foreground disabled:opacity-60"}`}
+        className={`h-[54px] rounded-2xl text-base font-bold transition-colors ${done ? "bg-paid text-paid-soft" : "bg-primary text-primary-foreground disabled:opacity-60"}`}
       >
         {done ? "Recorded" : pending ? "Working…" : `Confirm ${formatPeso(cents)}${or.trim() ? ` · OR ${or.trim()}` : ""}`}
       </button>

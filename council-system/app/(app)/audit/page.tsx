@@ -69,7 +69,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/audit">) {
 
       {days.map(({ day: d, groups: list }) => (
       <section key={d} className="grid gap-2">
-      <h2 className="font-mono text-[11px] font-semibold tracking-[0.08em] text-faint uppercase">{d}</h2>
+      <h2 className="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{d}</h2>
       <div className="divide-y overflow-hidden rounded-card bg-card text-sm shadow-card">
         {list.map((g) => {
           const r = g[0]!;
