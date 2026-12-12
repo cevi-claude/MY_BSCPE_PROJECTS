@@ -10,7 +10,7 @@ import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards"
 import { RecordPayment } from "@/components/finance/record-payment";
 import { MemberForm, type MemberFields } from "@/components/members/member-form";
 import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Section } from "@/components/dashboard/parts";
-import { PageHeader, Panel } from "@/components/ui/page";
+import { Panel } from "@/components/ui/page";
 import { ChevronRight, HandCoins, HandHeart, Pencil, Plus } from "lucide-react";
 
 export const instant = false;
@@ -74,21 +74,37 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
   });
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-5">
-      <PageHeader
-        title={<span className="flex items-center gap-3"><Initials name={member.full_name} /><span className="min-w-0">{member.full_name}</span></span>}
-        sub={[member.id_number, member.section, member.year_level, member.email].filter(Boolean).join(" · ")}
-      />
-      <div className="flex flex-wrap gap-1.5">
-          {!member.active && <Chip tone="muted">Inactive</Chip>}
-          <Chip tone={signedUp ? "paid" : "muted"}>{signedUp ? "Signed up" : member.email ? "Not signed up yet" : "No email, can't sign in"}</Chip>
-          {termList.map((t) => (
-            <Chip key={t.semester?.name} tone="brand">
-              {t.position} · {t.semester?.name}{t.semester?.is_active ? " (current)" : ""}
-            </Chip>
-          ))}
+    <div className="mx-auto grid max-w-6xl gap-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <Initials name={member.full_name} size="lg" />
+        <div className="min-w-[200px] flex-1">
+          <h1 className="text-[26px] leading-tight font-extrabold tracking-[-0.02em] md:text-[30px]">{member.full_name}</h1>
+          <p className="text-sm text-muted-foreground">{[member.id_number, member.section, member.year_level, member.email].filter(Boolean).join(" · ")}</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {!member.active && <Chip tone="muted">Inactive</Chip>}
+            <Chip tone={signedUp ? "paid" : "warn"}>{signedUp ? "Signed up" : member.email ? "Not signed up yet" : "No email, can't sign in"}</Chip>
+            {termList.map((t) => (
+              <Chip key={t.semester?.name} tone="brand">
+                {t.position} · {t.semester?.name}{t.semester?.is_active ? " (current)" : ""}
+              </Chip>
+            ))}
+          </div>
+        </div>
+        {role !== "adviser" && (
+          <div className="flex flex-wrap gap-2 print:hidden">
+            <Panel label="Charge" icon={Plus} variant="outline" wide={false} id="charge-member">
+              <ChargeForm memberId={member.id} />
+            </Panel>
+            <Panel label="Edit" icon={Pencil} variant="outline" wide={false} id="edit-member">
+              <MemberForm member={member as MemberFields} suggest={{ sections: distinct("section"), years: distinct("year_level") }} />
+            </Panel>
+          </div>
+        )}
       </div>
 
+      {/* Two columns on wide screens: status on the left, money history on the right. */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid gap-5">
       {owed !== null && (
         owed > 0
           ? <Hero tone="owed" label="Owes" cents={owed} note={unpaidLabel(rows.filter((r) => toCents(r.remaining) > 0).length)} />
@@ -107,6 +123,9 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
         )}
         <ChargeCards rows={rows} canDelete={role === "admin"} />
       </Section>
+      </div>
+
+      <div className="grid gap-5">
 
       {paid.length > 0 && (
         <Section title="Payments">
@@ -159,14 +178,8 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
         </Section>
       )}
 
-      {role !== "adviser" && <div className="grid gap-3 md:grid-cols-2">
-        <Panel label="Charge this member" icon={Plus}>
-          <ChargeForm memberId={member.id} />
-        </Panel>
-        <Panel label="Edit details" icon={Pencil} variant="soft">
-          <MemberForm member={member as MemberFields} suggest={{ sections: distinct("section"), years: distinct("year_level") }} />
-        </Panel>
-      </div>}
+      </div>
+      </div>
     </div>
   );
 }

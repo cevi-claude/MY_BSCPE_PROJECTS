@@ -31,7 +31,7 @@ export default async function MembersPage() {
     <div className="mx-auto grid max-w-4xl gap-5">
       <PageHeader
         title="Members"
-        sub="The roster. Add a member's email so they can sign in and see their own balance."
+        sub={`Roster${semester ? ` for ${semester.name}` : ""}. Add a member's email so they can sign in and see their own balance.`}
         actions={
           <>
             <ExportButtons
@@ -40,14 +40,14 @@ export default async function MembersPage() {
               rows={roster.map((m) => [m.id_number, m.full_name, m.section, m.year_level, m.email, m.position ?? "", m.active ? "Active" : "Inactive", m.owedCents / 100])}
             />
             {role !== "adviser" && <LinkButton href="/members/import" icon={Upload}>Import CSV</LinkButton>}
+            {role !== "adviser" && (
+              <Panel label="Add member" icon={UserPlus} wide={false}>
+                <MemberForm suggest={suggest} />
+              </Panel>
+            )}
           </>
         }
       />
-      {role !== "adviser" && (
-        <Panel label="Add a member" icon={UserPlus}>
-          <MemberForm suggest={suggest} />
-        </Panel>
-      )}
       <MemberTable members={roster} />
     </div>
   );

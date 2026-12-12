@@ -105,9 +105,10 @@ export function IconTile({ icon: Icon, tone = "brand" }: { icon: LucideIcon; ton
   );
 }
 
-export function Initials({ name }: { name: string }) {
+export function Initials({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
   const s = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
-  return <span aria-hidden className="grid size-10 flex-none place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand-strong">{s || "?"}</span>;
+  const dim = size === "lg" ? "size-16 text-[22px] font-extrabold" : "size-10 text-[13px] font-bold";
+  return <span aria-hidden className={`grid flex-none place-items-center rounded-full bg-brand-soft text-brand-strong ${dim}`}>{s || "?"}</span>;
 }
 
 const mon = new Intl.DateTimeFormat("en-PH", { month: "short", timeZone: "Asia/Manila" });
