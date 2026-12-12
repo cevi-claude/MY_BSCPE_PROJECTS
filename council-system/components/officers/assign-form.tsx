@@ -11,12 +11,14 @@ import { NativeSelect } from "@/components/ui/native-select";
 export function AssignForm({
   semesterId,
   positions,
+  firstOpen,
   holders,
   held,
   members,
 }: {
   semesterId: string;
   positions: string[];
+  firstOpen?: string; // preselected: the first position nobody holds yet
   holders: Record<string, string[]>; // position → who holds it this semester
   held: Record<string, string>; // member id → their position this semester
   members: { id: string; full_name: string; id_number: string }[];
@@ -28,7 +30,7 @@ export function AssignForm({
       <div className="grid gap-1.5">
         <Label htmlFor="position">Position</Label>
         {positions.length ? (
-          <NativeSelect id="position" name="position" required>
+          <NativeSelect id="position" name="position" required defaultValue={firstOpen ?? positions[0]}>
             {positions.map((p) => (
               <option key={p} value={p}>{holders[p] ? `${p} · ${holders[p].join(", ")}` : p}</option>
             ))}
