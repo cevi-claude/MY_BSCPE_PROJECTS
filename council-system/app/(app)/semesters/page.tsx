@@ -3,10 +3,10 @@ import { formatDate } from "@/lib/format";
 import { todayManila } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import { SemesterForm } from "@/components/semesters/semester-form";
-import { Chip, IconTile, List, Row } from "@/components/dashboard/parts";
+import { Chip, List } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/ui/action-button";
 import { PageHeader, Panel } from "@/components/ui/page";
-import { CalendarClock, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { setActiveSemester } from "./actions";
 
 export const instant = false;
@@ -32,12 +32,12 @@ export default async function SemestersPage() {
       <PageHeader
         title="Semesters"
         sub="The active semester is used for new records, and decides who counts as an officer."
+        actions={isAdmin && (
+          <Panel label="Add semester" icon={Plus} wide={false}>
+            <SemesterForm />
+          </Panel>
+        )}
       />
-      {isAdmin && (
-        <Panel label="Add a semester" icon={Plus}>
-          <SemesterForm />
-        </Panel>
-      )}
       <List empty="No semesters yet.">
         {(semesters ?? []).map((s) => {
           const officers = n(s.officer_terms as Count);
@@ -58,28 +58,21 @@ export default async function SemestersPage() {
               : "No officers are assigned there yet, so every officer loses officer access until you assign them."
           }`;
           return (
-            <div key={s.id}>
-              <Row
-                icon={
-                  <IconTile
-                    icon={CalendarClock}
-                    tone={s.is_active ? "paid" : "brand"}
-                  />
-                }
-                title={s.name}
-                sub={dates ?? undefined}
-                end={s.is_active && <Chip tone="paid">Active</Chip>}
-              />
-              {/* Below the title, so names and counts aren't cut short on phones. */}
-              <div className="-mt-1 grid justify-items-start gap-1 px-4 pb-3">
-                <p className="text-sm text-muted-foreground">{contents}</p>
+            <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3.5">
+              <div className="min-w-0 flex-1 basis-56">
+                <p className="text-[15px] font-bold">{s.name}</p>
+                {/* Dates and counts on their own lines, so they aren't cut short on phones. */}
+                {dates && <p className="text-[13px] text-muted-foreground">{dates}</p>}
+                <p className="text-[13px] text-muted-foreground">{contents}</p>
                 {ended && (
-                  <p className="text-sm font-semibold text-owed">
+                  <p className="text-[13px] font-semibold text-owed">
                     Ended {formatDate(s.end_date!)}.
-                    {isAdmin &&
-                      " Add the next semester above, then make it active."}
+                    {isAdmin && " Add the next semester, then make it active."}
                   </p>
                 )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {s.is_active && <Chip tone="paid">Active</Chip>}
                 {isAdmin && !s.is_active && (
                   <ActionButton
                     action={setActiveSemester.bind(null, s.id)}
@@ -90,24 +83,9 @@ export default async function SemestersPage() {
                   </ActionButton>
                 )}
                 {isAdmin && (
-                  <details className="group w-full">
-                    <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-brand-strong [&::-webkit-details-marker]:hidden">
-                      <span className="group-open:hidden">Edit</span>
-                      <span className="hidden group-open:inline">
-                        Close edit
-                      </span>
-                    </summary>
-                    <div className="mt-1 rounded-2xl border bg-surface p-4">
-                      <SemesterForm
-                        semester={{
-                          id: s.id,
-                          name: s.name,
-                          start_date: s.start_date,
-                          end_date: s.end_date,
-                        }}
-                      />
-                    </div>
-                  </details>
+                  <Panel label="Edit" icon={Pencil} variant="outline" wide={false} id={`edit-semester-${s.id}`}>
+                    <SemesterForm semester={{ id: s.id, name: s.name, start_date: s.start_date, end_date: s.end_date }} />
+                  </Panel>
                 )}
               </div>
             </div>
