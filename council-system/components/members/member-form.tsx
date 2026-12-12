@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { saveMember } from "@/app/(app)/members/actions";
 import { Button } from "@/components/ui/button";
 import { FormStatus } from "@/components/ui/form-status";
@@ -18,12 +18,14 @@ export type MemberFields = {
 };
 
 // Add (no member) or edit (member given).
-export function MemberForm({ member }: { member?: MemberFields }) {
+// `suggest`: sections and year levels already on the roster, offered as you type so spellings stay consistent.
+export function MemberForm({ member, suggest }: { member?: MemberFields; suggest?: { sections: string[]; years: string[] } }) {
   const [state, action, pending] = useActionState(saveMember, null);
+  const p = useId();
   const f = (id: string, label: string, props: React.ComponentProps<typeof Input> = {}) => (
     <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} name={id} defaultValue={(member?.[id as keyof MemberFields] as string) ?? ""} {...props} />
+      <Label htmlFor={p + id}>{label}</Label>
+      <Input id={p + id} name={id} defaultValue={(member?.[id as keyof MemberFields] as string) ?? ""} {...props} />
     </div>
   );
 
@@ -33,10 +35,12 @@ export function MemberForm({ member }: { member?: MemberFields }) {
       <div className="grid gap-3 sm:grid-cols-2">
         {f("id_number", "ID number", { required: true })}
         {f("full_name", "Full name", { required: true })}
-        {f("section", "Section")}
-        {f("year_level", "Year level")}
+        {f("section", "Section", { list: p + "sections", autoComplete: "off" })}
+        {f("year_level", "Year level", { list: p + "years", autoComplete: "off" })}
         {f("email", "Email (lets them sign in)", { type: "email" })}
       </div>
+      <datalist id={p + "sections"}>{suggest?.sections.map((s) => <option key={s} value={s} />)}</datalist>
+      <datalist id={p + "years"}>{suggest?.years.map((s) => <option key={s} value={s} />)}</datalist>
       {member && (
         <label className="flex min-h-11 items-start gap-3 text-sm">
           <input type="checkbox" name="active" defaultChecked={member.active} className="mt-0.5 size-5 flex-none accent-primary" />

@@ -2,7 +2,7 @@
 
 import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
-import { dbError, optional, text, type ActionState } from "@/lib/form";
+import { dbError, notNone, optional, text, type ActionState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 
 const ID_TAKEN = "A member with that ID number already exists.";
@@ -13,8 +13,8 @@ export async function saveMember(_: ActionState, fd: FormData): Promise<ActionSt
   const row = {
     id_number: text(fd, "id_number"),
     full_name: text(fd, "full_name").replace(/\s+/g, " "),
-    section: optional(fd, "section"),
-    year_level: optional(fd, "year_level"),
+    section: notNone(optional(fd, "section")),
+    year_level: notNone(optional(fd, "year_level")),
     email: optional(fd, "email")?.toLowerCase() ?? null,
     ...(id ? { active: fd.get("active") === "on" } : {}),
   };
@@ -45,8 +45,8 @@ export async function importMembers(rows: RosterRow[], deactivateMissing = false
     org_id: org.id,
     id_number: clean(r.id_number),
     full_name: clean(r.full_name),
-    section: clean(r.section),
-    year_level: clean(r.year_level),
+    section: notNone(clean(r.section)),
+    year_level: notNone(clean(r.year_level)),
     ...(hasEmail ? { email: clean(r.email)?.toLowerCase() ?? null } : {}),
     ...(deactivateMissing ? { active: true } : {}),
   }));

@@ -53,7 +53,7 @@ export default async function OfficersPage({ searchParams }: PageProps<"/officer
       {!semester.is_active && (
         <p className="rounded-2xl border bg-card px-4 py-3 text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">Not the active semester.</span> These officers get officer access when it&apos;s made
-          active on <Link href="/semesters" className="font-semibold text-brand-strong">Semesters</Link>.
+          active on <Link href="/semesters" className="-my-3 inline-flex min-h-11 items-center font-semibold text-brand-strong">Semesters</Link>.
         </p>
       )}
 

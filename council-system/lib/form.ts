@@ -2,6 +2,8 @@ export type ActionState = { error?: string; ok?: string } | null;
 
 export const text = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 export const optional = (fd: FormData, k: string) => text(fd, k) || null;
+// "n/a", "none", "-" typed into an optional field mean blank, so filters don't grow a fake "n/a" option.
+export const notNone = (v: string | null) => (v && /^(n\/?a|none|-+|—)$/i.test(v.trim()) ? null : v);
 
 // Money stays a string all the way to numeric(12,2). Never parse to float. Returns null if malformed.
 export const money = (v: string) => (/^\d{1,10}(\.\d{1,2})?$/.test(v) ? v : null);

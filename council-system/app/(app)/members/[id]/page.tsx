@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { isLate, isPresent, noTimeOut } from "@/lib/attendance";
-import { formatDate, formatPeso, toCents } from "@/lib/format";
-import { todayManila } from "@/lib/form";
+import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
+import { notNone, todayManila } from "@/lib/form";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ChargeForm } from "@/components/finance/charge-form";
@@ -10,20 +10,28 @@ import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards"
 import { MemberForm, type MemberFields } from "@/components/members/member-form";
 import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Section } from "@/components/dashboard/parts";
 import { PageHeader, Panel } from "@/components/ui/page";
-import { ChevronRight, HandHeart, Pencil, Plus } from "lucide-react";
+import { ChevronRight, HandCoins, HandHeart, Pencil, Plus } from "lucide-react";
 
 export const instant = false;
 
 const unpaidLabel = (n: number) => `${n} unpaid ${n === 1 ? "item" : "items"}`;
 
 type Term = { position: string; semester: { name: string; is_active: boolean } | null };
+type Paid = {
+  id: string;
+  amount: number;
+  paid_at: string;
+  receipt_no: string | null;
+  obligation: { type: string; description: string | null } | null;
+  receiver: { full_name: string | null; member: { full_name: string } | null } | null;
+};
 
 export default async function MemberPage({ params }: PageProps<"/members/[id]">) {
   const { role, semester } = await requireRole("admin", "officer", "adviser");
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: member }, { data: terms }, { data: balances }, { data: contributions }, { data: account }, { data: events }, { data: attendance }] = await Promise.all([
+  const [{ data: member }, { data: terms }, { data: balances }, { data: contributions }, { data: account }, { data: events }, { data: attendance }, { data: payments }, { data: roster }] = await Promise.all([
     supabase.from("members").select("id, id_number, full_name, section, year_level, email, active").eq("id", id).maybeSingle(),
     supabase.from("officer_terms").select("position, semester:semesters(name, is_active)").eq("member_id", id),
     supabase.from("obligation_balances").select("*").eq("member_id", id).order("created_at"),
@@ -33,10 +41,19 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
       ? supabase.from("events").select("id, name, date, require_time_out, late_after").eq("semester_id", semester.id).order("date", { ascending: false })
       : Promise.resolve({ data: [] }),
     supabase.from("attendance").select("event_id, time_in, time_out, source").eq("member_id", id),
+    supabase
+      .from("payments")
+      .select("id, amount, paid_at, receipt_no, obligation:obligations(type, description), receiver:profiles(full_name, member:members(full_name))")
+      .eq("member_id", id)
+      .eq("type", "payment")
+      .order("paid_at", { ascending: false }),
+    supabase.from("members").select("section, year_level"),
   ]);
   if (!member) notFound();
 
   const rows = (balances ?? []) as BalanceRow[];
+  const distinct = (k: "section" | "year_level") => [...new Set((roster ?? []).map((m) => notNone(m[k])).filter((v): v is string => !!v))].sort();
+  const paid = (payments ?? []) as unknown as Paid[];
   const balance = rows.reduce((s, r) => s + toCents(r.remaining), 0);
 
   const owed = rows.length ? balance : null;
@@ -81,6 +98,25 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
         <ChargeCards rows={rows} canPay={role !== "adviser"} canDelete={role === "admin"} />
       </Section>
 
+      {paid.length > 0 && (
+        <Section title="Payments">
+          <List>
+            {paid.map((p) => {
+              const by = p.receiver?.member?.full_name ?? p.receiver?.full_name;
+              return (
+                <Row
+                  key={p.id}
+                  icon={<IconTile icon={HandCoins} tone="paid" />}
+                  title={[TYPE_LABEL[p.obligation?.type ?? ""] ?? "Payment", p.obligation?.description].filter(Boolean).join(" · ")}
+                  sub={[formatDate(p.paid_at), p.receipt_no && `OR ${p.receipt_no}`, by && `by ${by}`].filter(Boolean).join(" · ")}
+                  end={<span className="font-bold whitespace-nowrap text-paid tabular-nums">{formatPeso(toCents(p.amount))}</span>}
+                />
+              );
+            })}
+          </List>
+        </Section>
+      )}
+
       {semester && (
         <Section title={`Attendance · ${semester.name}`}>
           <List empty="No events this semester yet.">
@@ -118,7 +154,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
           <ChargeForm memberId={member.id} />
         </Panel>
         <Panel label="Edit details" icon={Pencil} variant="soft">
-          <MemberForm member={member as MemberFields} />
+          <MemberForm member={member as MemberFields} suggest={{ sections: distinct("section"), years: distinct("year_level") }} />
         </Panel>
       </div>}
     </div>

@@ -1,6 +1,6 @@
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { NO_SEMESTER } from "@/lib/form";
+import { NO_SEMESTER, notNone } from "@/lib/form";
 import { toCents } from "@/lib/format";
 import { MemberForm } from "@/components/members/member-form";
 import { MemberTable } from "@/components/members/member-table";
@@ -23,6 +23,8 @@ export default async function MembersPage() {
   for (const o of owing ?? []) owed.set(o.member_id, (owed.get(o.member_id) ?? 0) + toCents(o.remaining));
   const linked = new Set((accounts ?? []).map((a) => a.member_id as string));
   const position = new Map((terms ?? []).map((t) => [t.member_id as string, t.position as string]));
+  const distinct = (k: "section" | "year_level") => [...new Set((members ?? []).map((m) => notNone(m[k])).filter((v): v is string => !!v))].sort();
+  const suggest = { sections: distinct("section"), years: distinct("year_level") };
   const roster = (members ?? []).map((m) => ({ ...m, owedCents: owed.get(m.id) ?? 0, linked: linked.has(m.id), position: position.get(m.id) }));
 
   return (
@@ -43,7 +45,7 @@ export default async function MembersPage() {
       />
       {role !== "adviser" && (
         <Panel label="Add a member" icon={UserPlus}>
-          <MemberForm />
+          <MemberForm suggest={suggest} />
         </Panel>
       )}
       <MemberTable members={roster} />

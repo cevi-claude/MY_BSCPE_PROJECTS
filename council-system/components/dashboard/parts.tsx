@@ -87,8 +87,9 @@ export function Row({ icon, title, sub, end }: { icon: React.ReactNode; title: R
     <div className="flex items-center gap-3 px-4 py-3">
       {icon}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] leading-snug font-semibold">{title}</p>
-        {sub && <p className="truncate text-sm text-muted-foreground">{sub}</p>}
+        {/* Two lines before cutting: on phones the date or name at the end is often what matters. */}
+        <p className="line-clamp-2 text-[15px] leading-snug font-semibold break-words">{title}</p>
+        {sub && <p className="line-clamp-2 text-sm text-muted-foreground break-words">{sub}</p>}
       </div>
       {end}
     </div>
