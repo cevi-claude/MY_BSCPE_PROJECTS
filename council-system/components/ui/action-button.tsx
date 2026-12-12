@@ -12,11 +12,13 @@ export function ActionButton({
   confirmText,
   children,
   variant = "default",
+  icon,
 }: {
   action: () => Promise<ActionState>;
   confirmText?: string;
   children: React.ReactNode;
   variant?: "default" | "outline" | "destructive" | "ghost";
+  icon?: React.ReactNode; // icon-only trigger (children becomes its label), e.g. a trash can on a row
 }) {
   const [state, setState] = useState<ActionState>(null);
   const [asking, setAsking] = useState(false);
@@ -44,17 +46,35 @@ export function ActionButton({
       </div>
     );
 
+  const start = () => {
+    setState(null);
+    if (confirmText) setAsking(true);
+    else run();
+  };
+  if (icon)
+    return (
+      <>
+        <button
+          type="button"
+          aria-label={String(children)}
+          title={String(children)}
+          disabled={pending}
+          onClick={start}
+          className={`grid size-10 flex-none place-items-center rounded-full text-muted-foreground hover:bg-owed-soft hover:text-owed disabled:opacity-50 ${pending ? "animate-pulse" : ""}`}
+        >
+          {icon}
+        </button>
+        {state?.error && <FormStatus state={state} />}
+      </>
+    );
+
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button
         type="button"
         variant={variant}
         disabled={pending}
-        onClick={() => {
-          setState(null);
-          if (confirmText) setAsking(true);
-          else run();
-        }}
+        onClick={start}
       >
         {pending ? "Working…" : children}
       </Button>
