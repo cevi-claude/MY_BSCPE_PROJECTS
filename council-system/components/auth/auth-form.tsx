@@ -30,10 +30,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             <Input id="email" name="email" type="email" autoComplete="email" required />
           </div>
           <div className="grid gap-1.5">
-            <div className="flex items-baseline justify-between">
+            <div className="flex items-center justify-between">
               <Label htmlFor="password">Password</Label>
               {!isSignup && (
-                <Link href="/forgot-password" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
+                <Link href="/forgot-password" className="-my-3 inline-flex min-h-11 items-center text-xs text-muted-foreground underline-offset-4 hover:underline">
                   Forgot password?
                 </Link>
               )}
@@ -54,7 +54,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </Button>
           <p className="text-center text-sm text-muted-foreground">
             {isSignup ? "Already have an account? " : "New here? "}
-            <Link href={isSignup ? "/login" : "/signup"} className="underline underline-offset-4">
+            <Link href={isSignup ? "/login" : "/signup"} className="-my-3 inline-flex min-h-11 items-center underline underline-offset-4">
               {isSignup ? "Sign in" : "Create an account"}
             </Link>
           </p>
