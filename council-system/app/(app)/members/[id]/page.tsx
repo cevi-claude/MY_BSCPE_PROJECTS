@@ -2,11 +2,12 @@ import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { isLate, isPresent, noTimeOut } from "@/lib/attendance";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
-import { notNone, todayManila } from "@/lib/form";
+import { nextReceipt, notNone, todayManila } from "@/lib/form";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ChargeForm } from "@/components/finance/charge-form";
 import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards";
+import { RecordPayment } from "@/components/finance/record-payment";
 import { MemberForm, type MemberFields } from "@/components/members/member-form";
 import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Section } from "@/components/dashboard/parts";
 import { PageHeader, Panel } from "@/components/ui/page";
@@ -31,7 +32,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: member }, { data: terms }, { data: balances }, { data: contributions }, { data: account }, { data: events }, { data: attendance }, { data: payments }, { data: roster }] = await Promise.all([
+  const [{ data: member }, { data: terms }, { data: balances }, { data: contributions }, { data: account }, { data: events }, { data: attendance }, { data: payments }, { data: roster }, { data: lastOr }] = await Promise.all([
     supabase.from("members").select("id, id_number, full_name, section, year_level, email, active").eq("id", id).maybeSingle(),
     supabase.from("officer_terms").select("position, semester:semesters(name, is_active)").eq("member_id", id),
     supabase.from("obligation_balances").select("*").eq("member_id", id).order("created_at"),
@@ -48,6 +49,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
       .eq("type", "payment")
       .order("paid_at", { ascending: false }),
     supabase.from("members").select("section, year_level"),
+    supabase.from("payments").select("receipt_no").not("receipt_no", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!member) notFound();
 
@@ -94,7 +96,16 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
       )}
 
       <Section title="Ledger">
-        <ChargeCards rows={rows} canPay={role !== "adviser"} canDelete={role === "admin"} />
+        {role !== "adviser" && balance > 0 && (
+          <RecordPayment
+            member={{ id: member.id, name: member.full_name, meta: [member.section, member.id_number].filter(Boolean).join(" · ") }}
+            charges={rows.filter((r) => toCents(r.remaining) > 0).map((r) => ({ id: r.id, label: r.description || TYPE_LABEL[r.type] || r.type, cents: toCents(r.remaining) }))}
+            nextOr={nextReceipt(lastOr?.receipt_no)}
+            label={`Record payment · ${formatPeso(balance)}`}
+            className="h-11 rounded-full bg-primary px-[18px] text-sm font-bold text-primary-foreground sm:justify-self-start"
+          />
+        )}
+        <ChargeCards rows={rows} canDelete={role === "admin"} />
       </Section>
 
       {paid.length > 0 && (

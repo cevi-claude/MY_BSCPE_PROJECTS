@@ -2,7 +2,8 @@
 
 import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
-import { dbError, optional, paidOn, positiveMoney, text, type ActionState } from "@/lib/form";
+import { allocate, dbError, optional, paidOn, positiveMoney, text, type ActionState } from "@/lib/form";
+import { formatPeso, toCents } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 const TYPES = ["fine", "due", "collectible"];
@@ -43,23 +44,46 @@ export async function chargeMembers(_: ActionState, fd: FormData): Promise<Actio
   return { ok: `Charged ${rows.length} member${rows.length === 1 ? "" : "s"}.` };
 }
 
-// The DB trigger fills member/semester from the obligation and rejects overpayment.
-export async function recordPayment(_: ActionState, fd: FormData): Promise<ActionState> {
+// One payment from a member, spread over the charges they picked, oldest first, under one OR.
+// One payments row per charge; the DB trigger fills member/semester and rejects overpayment.
+export async function payCharges(_: ActionState, fd: FormData): Promise<ActionState> {
   const { org } = await requireRole("admin", "officer");
+  const memberId = text(fd, "member_id");
+  const ids = fd.getAll("obligation_id").map(String).filter(Boolean);
   const amount = positiveMoney(text(fd, "amount"));
   if (!amount) return { error: "Enter an amount greater than zero." };
+  if (!memberId || !ids.length) return { error: "Pick at least one charge." };
   const date = paidOn(fd);
   if (date.error) return { error: date.error };
   const receiptNo = optional(fd, "receipt_no");
   if (receiptNo && receiptNo.length > 40) return { error: "OR number is too long." };
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("payments")
-    .insert({ org_id: org.id, obligation_id: text(fd, "obligation_id"), amount, type: "payment", receipt_no: receiptNo, ...(date.at && { paid_at: date.at }) });
+  const { data: open, error: readError } = await supabase
+    .from("obligation_balances")
+    .select("id, remaining")
+    .eq("member_id", memberId)
+    .in("id", ids)
+    .gt("remaining", 0)
+    .order("created_at");
+  if (readError) return { error: dbError(readError) };
+  const charges = (open ?? []).map((o) => ({ id: o.id as string, remaining: toCents(o.remaining) }));
+  const parts = allocate(toCents(amount), charges);
+  if (!parts) return { error: `That's more than the ${formatPeso(charges.reduce((s, c) => s + c.remaining, 0))} still owed on those charges.` };
+
+  const { error } = await supabase.from("payments").insert(
+    parts.map((p) => ({
+      org_id: org.id,
+      obligation_id: p.id,
+      amount: (p.cents / 100).toFixed(2),
+      type: "payment",
+      receipt_no: receiptNo,
+      ...(date.at && { paid_at: date.at }),
+    })),
+  );
   if (error) return { error: dbError(error) };
   refreshAll();
-  return { ok: "Paid." };
+  return { ok: `Recorded ${formatPeso(toCents(amount))}${receiptNo ? ` · OR ${receiptNo}` : ""}.` };
 }
 
 export async function recordContribution(_: ActionState, fd: FormData): Promise<ActionState> {

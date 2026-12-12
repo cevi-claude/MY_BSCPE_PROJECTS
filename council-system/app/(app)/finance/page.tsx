@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { ArrowDownLeft, CircleCheck, HandHeart, Plus, Receipt } from "lucide-react";
+import { HandHeart, Plus } from "lucide-react";
 import { isStaff, requireRole } from "@/lib/auth";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
+import { nextReceipt } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
-import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards";
 import { ChargeForm, type MemberOption } from "@/components/finance/charge-form";
 import { ContributionForm } from "@/components/finance/contribution-form";
 import { DeleteButton } from "@/components/finance/delete-button";
-import { IconTile, List, Row, Section } from "@/components/dashboard/parts";
+import { UnpaidGrid, type Debtor } from "@/components/finance/unpaid-grid";
+import { List, Row } from "@/components/dashboard/parts";
+import { PageHeader, Panel } from "@/components/ui/page";
 import { deletePayment } from "./actions";
 
 export const instant = false;
@@ -23,104 +25,131 @@ type Payment = {
   obligation: { type: string; description: string | null } | null;
   receiver: { full_name: string | null; member: { full_name: string } | null } | null;
 };
+type Balance = { id: string; member_id: string; type: string; description: string | null; remaining: number };
 const PAGE = 25;
-
-// A summary styled as a real button; the panel opens below it (native <details>, works without JS).
-const panelButton =
-  "flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold [&::-webkit-details-marker]:hidden";
+const TABS = [["unpaid", "Unpaid charges"], ["payments", "Payments"], ["contrib", "Contributions"]] as const;
 
 export default async function FinancePage({ searchParams }: PageProps<"/finance">) {
   const { role } = await requireRole("admin", "officer", "adviser");
-  const { charge, payments: showAll } = await searchParams; // dashboard "Charge" quick action opens the form
+  const { tab: rawTab, all } = await searchParams;
+  const tab = TABS.some(([k]) => k === rawTab) ? (rawTab as string) : "unpaid";
   const supabase = await createClient();
-  // All members (inactive too: their unpaid rows still need names); forms get only active ones.
   let paymentsQuery = supabase
     .from("payments")
     .select("id, amount, paid_at, type, description, member_id, receipt_no, obligation:obligations(type, description), receiver:profiles(full_name, member:members(full_name))")
+    .eq("type", tab === "contrib" ? "contribution" : "payment")
     .order("paid_at", { ascending: false });
-  if (showAll !== "all") paymentsQuery = paymentsQuery.limit(PAGE);
-  const [{ data: everyone }, { data: outstanding }, { data: payments }] = await Promise.all([
+  if (all !== "1") paymentsQuery = paymentsQuery.limit(PAGE);
+  // All members (inactive too: their unpaid rows still need names); forms get only active ones.
+  const [{ data: everyone }, { data: outstanding }, { data: payments }, { data: lastOr }] = await Promise.all([
     supabase.from("members").select("id, full_name, id_number, section, active").order("full_name"),
-    supabase.from("obligation_balances").select("*").gt("remaining", 0).order("created_at"),
-    paymentsQuery,
+    supabase.from("obligation_balances").select("id, member_id, type, description, remaining").gt("remaining", 0).order("created_at"),
+    tab === "unpaid" ? Promise.resolve({ data: [] }) : paymentsQuery,
+    supabase.from("payments").select("receipt_no").not("receipt_no", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const members = (everyone ?? []).filter((m) => m.active) as MemberOption[];
-  const names = Object.fromEntries((everyone ?? []).map((m) => [m.id as string, m.full_name as string]));
-  const search = Object.fromEntries((everyone ?? []).map((m) => [m.id as string, [m.full_name, m.id_number, m.section].filter(Boolean).join(" ")]));
-  const rows = (outstanding ?? []) as BalanceRow[];
-  const total = rows.reduce((s, r) => s + toCents(r.remaining), 0);
-  const people = new Set(rows.map((r) => r.member_id)).size;
+  const byId = new Map((everyone ?? []).map((m) => [m.id as string, m]));
+  const names = (id: string | null) => (id && byId.get(id)?.full_name) || "Member";
+
+  // One card per member, charges oldest first (the order payments settle them).
+  const debtors = new Map<string, Debtor>();
+  for (const r of (outstanding ?? []) as Balance[]) {
+    const m = byId.get(r.member_id);
+    let d = debtors.get(r.member_id);
+    if (!d) {
+      d = {
+        id: r.member_id,
+        name: m?.full_name ?? "Member",
+        meta: [m?.section, m?.id_number].filter(Boolean).join(" · "),
+        search: [m?.full_name, m?.id_number, m?.section].filter(Boolean).join(" "),
+        charges: [],
+      };
+      debtors.set(r.member_id, d);
+    }
+    d.charges.push({ id: r.id, label: r.description || TYPE_LABEL[r.type] || r.type, cents: toCents(r.remaining) });
+  }
+  const list = [...debtors.values()].sort((a, b) => b.charges.reduce((s, c) => s + c.cents, 0) - a.charges.reduce((s, c) => s + c.cents, 0));
+  const rows = (payments ?? []) as unknown as Payment[];
   const isAdmin = role === "admin";
 
   return (
     <div className="mx-auto grid max-w-6xl gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl leading-tight font-extrabold tracking-tight">Finance</h1>
-          {total > 0 ? (
-            <p className="text-sm text-muted-foreground">
-              <span className="font-bold text-owed tabular-nums">{formatPeso(total)}</span> unpaid from {people} {people === 1 ? "person" : "people"}
-            </p>
-          ) : (
-            <p className="flex items-center gap-1 text-sm font-semibold text-paid">
-              <CircleCheck className="size-4" aria-hidden /> Everyone is paid up
-            </p>
-          )}
-        </div>
-        <Link href="/expenses" className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold">
-          <Receipt className="size-4" aria-hidden /> Expenses
-        </Link>
-      </div>
+      <PageHeader
+        title="Finance"
+        sub="Charges are owed by members. Payments settle them."
+        actions={isStaff(role) && (
+          <>
+            <Panel label="Charge" icon={Plus} variant="outline" wide={false} id="charge">
+              <ChargeForm members={members} />
+            </Panel>
+            <Panel label="Contribution" icon={HandHeart} variant="outline" wide={false} id="contribution">
+              <ContributionForm members={members} />
+            </Panel>
+          </>
+        )}
+      />
 
-      {isStaff(role) && <div className="grid gap-3 md:grid-cols-2">
-        <details id="charge" open={!!charge} className="group rounded-2xl border bg-card open:p-4">
-          <summary className={`${panelButton} bg-primary text-primary-foreground group-open:mb-4`}>
-            <Plus className="size-4" aria-hidden /> Charge members
-          </summary>
-          <ChargeForm members={members} />
-        </details>
-        <details className="group rounded-2xl border bg-card open:p-4">
-          <summary className={`${panelButton} bg-brand-soft text-brand-strong group-open:mb-4`}>
-            <HandHeart className="size-4" aria-hidden /> Record a contribution
-          </summary>
-          <ContributionForm members={members} />
-        </details>
-      </div>}
+      <nav aria-label="Finance" className="flex gap-1 overflow-x-auto rounded-[14px] bg-muted p-1 sm:self-start">
+        {TABS.map(([k, l]) => (
+          <Link
+            key={k}
+            href={k === "unpaid" ? "/finance" : `/finance?tab=${k}`}
+            aria-current={tab === k ? "page" : undefined}
+            className="flex h-10 flex-1 items-center justify-center rounded-[10px] px-2 text-sm sm:flex-none sm:px-3.5 font-bold whitespace-nowrap text-muted-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_1px_3px_rgb(20_23_31/0.12)]"
+          >
+            {l}
+          </Link>
+        ))}
+      </nav>
 
-      {rows.length > 0 && (
-        <Section title="Unpaid" id="unpaid">
-          <ChargeCards rows={rows} names={names} search={search} canPay={isStaff(role)} canDelete={isAdmin} />
-        </Section>
+      {tab === "unpaid" && (
+        <section id="unpaid">
+          <UnpaidGrid debtors={list} canPay={isStaff(role)} nextOr={nextReceipt(lastOr?.receipt_no)} />
+        </section>
       )}
 
-      <Section title={showAll === "all" ? "All payments" : "Recent payments"} id="payments">
-        <List empty="No payments yet.">
-          {((payments ?? []) as unknown as Payment[]).map((p) => (
-            <Row
-              key={p.id}
-              icon={<IconTile icon={ArrowDownLeft} tone="paid" />}
-              title={p.member_id ? <Link href={`/members/${p.member_id}`} className="hover:underline">{names[p.member_id] ?? "Member"}</Link> : "Non-member"}
-              sub={[
-                formatDate(p.paid_at), // first, so a narrow screen truncates the label, not the date
-                ...(p.type === "contribution" ? ["Contribution", p.description] : [TYPE_LABEL[p.obligation?.type ?? ""], p.obligation?.description]),
-                p.receipt_no && `OR ${p.receipt_no}`,
-                (p.receiver?.member?.full_name ?? p.receiver?.full_name) && `by ${p.receiver?.member?.full_name ?? p.receiver?.full_name}`,
-              ].filter(Boolean).join(" · ")}
-              end={
-                <span className="flex items-center gap-1">
-                  <span className="font-bold whitespace-nowrap text-paid tabular-nums">+{formatPeso(toCents(p.amount))}</span>
-                  {isAdmin && <DeleteButton action={deletePayment.bind(null, p.id)} confirmText="Delete this payment? The charge becomes unpaid again." />}
-                </span>
-              }
-            />
-          ))}
-        </List>
-        {showAll !== "all" && (payments ?? []).length === PAGE && (
-          <Link href="/finance?payments=all#payments" className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-brand-strong hover:underline">
-            Show all payments
-          </Link>
-        )}
-      </Section>
+      {tab !== "unpaid" && (
+        <div className="grid gap-2">
+          <List empty={tab === "contrib" ? "No contributions yet." : "No payments yet."}>
+            {rows.map((p) => {
+              const by = p.receiver?.member?.full_name ?? p.receiver?.full_name;
+              return (
+                <Row
+                  key={p.id}
+                  icon={tab === "payments" && (
+                    <span className="hidden w-[52px] truncate font-mono text-[13px] font-semibold text-muted-foreground sm:block">{p.receipt_no ?? "—"}</span>
+                  )}
+                  title={
+                    tab === "contrib"
+                      ? p.description ?? "Contribution"
+                      : <Link href={`/members/${p.member_id}`} className="hover:underline">{names(p.member_id)}</Link>
+                  }
+                  sub={[
+                    tab === "payments" && p.receipt_no && <span key="or" className="font-mono sm:hidden">OR {p.receipt_no} · </span>,
+                    [formatDate(p.paid_at),
+                    tab === "contrib"
+                      ? p.member_id && names(p.member_id)
+                      : p.obligation?.description || TYPE_LABEL[p.obligation?.type ?? ""],
+                    by && `by ${by}`,
+                  ].filter(Boolean).join(" · ")]}
+                  end={
+                    <span className="flex items-center gap-1">
+                      <span className="font-bold whitespace-nowrap text-paid tabular-nums">{formatPeso(toCents(p.amount))}</span>
+                      {isAdmin && <DeleteButton action={deletePayment.bind(null, p.id)} confirmText={tab === "contrib" ? "Delete this contribution?" : "Delete this payment? The charge becomes unpaid again."} />}
+                    </span>
+                  }
+                />
+              );
+            })}
+          </List>
+          {tab === "contrib" && <p className="px-1 text-[13px] text-muted-foreground">Contributions are money received that no member owed, like donations.</p>}
+          {all !== "1" && rows.length === PAGE && (
+            <Link href={`/finance?tab=${tab}&all=1`} className="inline-flex min-h-11 w-fit items-center justify-self-center text-sm font-bold text-brand-strong hover:underline">
+              Show all {tab === "contrib" ? "contributions" : "payments"}
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }

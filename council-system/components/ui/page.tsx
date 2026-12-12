@@ -49,11 +49,12 @@ export function LinkButton({ href, icon: Icon, children, variant = "outline" }: 
 // A button that opens its form in a native <dialog>: a bottom sheet on phones, a centred 460 px
 // dialog on desktop (the .sheet styles in app/globals.css). Invoker commands open and close it, so
 // no JS is needed; Escape, the X and a tap on the scrim close it. open: shown inline as a card.
-export function Panel({ label, icon: Icon, open, variant = "primary", id, children }: {
+export function Panel({ label, icon: Icon, open, variant = "primary", id, wide = true, children }: {
   label: string;
   icon?: LucideIcon;
   open?: boolean;
-  variant?: "primary" | "soft";
+  variant?: keyof typeof buttonStyles;
+  wide?: boolean; // full-width trigger; false for a pill in the header actions
   id?: string;
   children: React.ReactNode;
 }) {
@@ -70,7 +71,7 @@ export function Panel({ label, icon: Icon, open, variant = "primary", id, childr
   const dlg = id ?? `panel-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <>
-      <button type="button" {...{ commandfor: dlg, command: "show-modal" }} className={`${buttonStyles[variant]} w-full print:hidden`}>
+      <button type="button" {...{ commandfor: dlg, command: "show-modal" }} className={`${buttonStyles[variant]} ${wide ? "w-full" : ""} print:hidden`}>
         {Icon && <Icon className="size-4" aria-hidden />}
         {label}
       </button>

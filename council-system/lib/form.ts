@@ -31,3 +31,24 @@ export function paidOn(fd: FormData, today = todayManila()): { at?: string; erro
   if (d > today) return { error: "The payment date can't be in the future." };
   return { at: `${d}T12:00:00+08:00` };
 }
+
+// Spread one payment over charges in the order given (oldest first). null: more than they owe.
+export function allocate(cents: number, charges: { id: string; remaining: number }[]) {
+  const out: { id: string; cents: number }[] = [];
+  let left = cents;
+  for (const c of charges) {
+    if (left <= 0) break;
+    const take = Math.min(left, c.remaining);
+    if (take > 0) out.push({ id: c.id, cents: take });
+    left -= take;
+  }
+  return left > 0 ? null : out;
+}
+
+// Suggested next OR number: the last one plus one, keeping its zero padding ("0187" → "0188").
+// Only for plain numbers; anything else (or none yet) suggests nothing.
+// ponytail: a suggestion, not a sequence; two officers can pick the same one. A DB sequence per council fixes that.
+export function nextReceipt(last: string | null | undefined) {
+  if (!last || !/^\d{1,12}$/.test(last)) return "";
+  return String(Number(last) + 1).padStart(last.length, "0");
+}
