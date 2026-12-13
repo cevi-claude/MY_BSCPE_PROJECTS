@@ -39,3 +39,20 @@ export async function setActiveSemester(id: string): Promise<ActionState> {
   refreshAll();
   return null;
 }
+
+// Delete a semester added by mistake: never the active one, and only while it holds nothing. Events, charges,
+// expenses and payments block it in the database; officer terms would cascade, so they're checked here.
+export async function deleteSemester(id: string): Promise<ActionState> {
+  await requireRole("admin");
+  const supabase = await createClient();
+  const { data: s } = await supabase.from("semesters").select("is_active").eq("id", id).maybeSingle();
+  if (!s) return { error: "That semester no longer exists." };
+  if (s.is_active) return { error: "Make another semester active first." };
+  const { count } = await supabase.from("officer_terms").select("id", { count: "exact", head: true }).eq("semester_id", id);
+  if (count) return { error: "Officers are assigned to this semester. Remove them first." };
+
+  const { error } = await supabase.from("semesters").delete().eq("id", id);
+  if (error) return { error: error.code === "23503" ? "This semester has events, charges, expenses or payments, so it can't be deleted." : dbError(error) };
+  refreshAll();
+  return { ok: "Semester deleted." };
+}

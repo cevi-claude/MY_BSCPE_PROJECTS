@@ -7,7 +7,7 @@ import { Chip, List } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/ui/action-button";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { Pencil, Plus } from "lucide-react";
-import { setActiveSemester } from "./actions";
+import { deleteSemester, setActiveSemester } from "./actions";
 
 export const instant = false;
 
@@ -86,6 +86,16 @@ export default async function SemestersPage() {
                   <Panel label="Edit" icon={Pencil} variant="outline" wide={false} id={`edit-semester-${s.id}`}>
                     <SemesterForm semester={{ id: s.id, name: s.name, start_date: s.start_date, end_date: s.end_date }} />
                   </Panel>
+                )}
+                {/* Only an empty, inactive semester (added by mistake); the action re-checks charges and expenses. */}
+                {isAdmin && !s.is_active && !officers && !n(s.events as Count) && !n(s.payments as Count) && (
+                  <ActionButton
+                    action={deleteSemester.bind(null, s.id)}
+                    variant="outline"
+                    confirmText={`Delete ${s.name}? It has no officers, events or payments. This can't be undone.`}
+                  >
+                    Delete
+                  </ActionButton>
                 )}
               </div>
             </div>

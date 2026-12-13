@@ -11,6 +11,8 @@ import { RecordPayment } from "@/components/finance/record-payment";
 import { MemberForm, type MemberFields } from "@/components/members/member-form";
 import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Section } from "@/components/dashboard/parts";
 import { Panel } from "@/components/ui/page";
+import { ActionButton } from "@/components/ui/action-button";
+import { deleteMember } from "../actions";
 import { ChevronRight, HandCoins, HandHeart, Pencil, Plus } from "lucide-react";
 
 export const instant = false;
@@ -98,6 +100,16 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
             <Panel label="Edit" icon={Pencil} variant="outline" wide={false} id="edit-member">
               <MemberForm member={member as MemberFields} suggest={{ sections: distinct("section"), years: distinct("year_level") }} />
             </Panel>
+            {/* Only for someone added by mistake; the action re-checks payments and attendance too. */}
+            {role === "admin" && rows.length === 0 && termList.length === 0 && !signedUp && (
+              <ActionButton
+                action={deleteMember.bind(null, member.id)}
+                variant="outline"
+                confirmText={`Delete ${member.full_name} (${member.id_number}) from the member list? This can't be undone.`}
+              >
+                Delete member
+              </ActionButton>
+            )}
           </div>
         )}
       </div>

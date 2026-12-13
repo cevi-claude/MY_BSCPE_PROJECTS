@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { refreshAll } from "@/lib/fresh";
 import { requireRole } from "@/lib/auth";
 import { dbError, notNone, optional, text, type ActionState } from "@/lib/form";
@@ -70,4 +71,24 @@ export async function importMembers(rows: RosterRow[], deactivateMissing = false
   }
   refreshAll();
   return { ok: `Imported ${payload.length} members.${off ? ` Marked ${off} inactive.` : ""}` };
+}
+
+// Delete a member added by mistake. Only when nothing hangs off them: charges and payments block it in the
+// database, but attendance and officer terms would cascade, and a linked account would lose its member record.
+export async function deleteMember(id: string): Promise<ActionState> {
+  await requireRole("admin");
+  const supabase = await createClient();
+  const count = (table: "obligations" | "payments" | "attendance" | "officer_terms" | "profiles") =>
+    supabase.from(table).select("id", { count: "exact", head: true }).eq("member_id", id).then((r) => r.count ?? 0);
+  const [charges, payments, attendance, terms, accounts] = await Promise.all(
+    (["obligations", "payments", "attendance", "officer_terms", "profiles"] as const).map(count),
+  );
+  if (accounts) return { error: "They've signed up. Mark them inactive instead." };
+  if (charges + payments + attendance + terms)
+    return { error: "They have charges, payments, attendance or officer terms. Mark them inactive instead, so those records stay." };
+
+  const { error } = await supabase.from("members").delete().eq("id", id);
+  if (error) return { error: dbError(error) };
+  refreshAll();
+  redirect("/members");
 }
