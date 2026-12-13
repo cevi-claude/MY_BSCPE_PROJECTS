@@ -4,12 +4,26 @@ import { CountUp } from "@/components/ui/count-up";
 
 // Building blocks of the dashboard. Brand colours come from CSS tokens set per council (lib/brand.ts).
 
-export function Hero({ label, tag, cents, note, tone = "brand", children }: {
+// School seal as a faint watermark in a card's bottom-right corner. The card needs relative + isolate.
+// Light cards: multiply drops a white logo background. Dark cards (onDark): invert + screen does the same and
+// draws the seal light. ponytail: a logo on a dark background would show as a faint square.
+export function Seal({ src, onDark }: { src?: string | null; onDark?: boolean }) {
+  if (!src) return null;
+  // Soft status cards turn dark at night, so they switch to the light seal too.
+  const blend = onDark
+    ? "opacity-20 invert mix-blend-screen"
+    : "opacity-10 mix-blend-multiply dark:opacity-15 dark:invert dark:mix-blend-screen";
+  // eslint-disable-next-line @next/next/no-img-element -- public logo from storage
+  return <img src={src} alt="" aria-hidden className={`pointer-events-none absolute -right-12 -bottom-14 -z-10 size-56 object-contain grayscale ${blend}`} />;
+}
+
+export function Hero({ label, tag, cents, note, tone = "brand", seal, children }: {
   label: string;
   tag?: string; // small mono label on the right, e.g. the semester
   cents: number;
   note?: React.ReactNode;
   tone?: "brand" | "owed" | "paid";
+  seal?: string | null; // school logo, shown as a watermark
   children?: React.ReactNode;
 }) {
   // Brand: the hero gradient. Owed and paid: their soft backgrounds, so a balance reads as status.
@@ -19,7 +33,8 @@ export function Hero({ label, tag, cents, note, tone = "brand", children }: {
     paid: "bg-paid-soft text-paid",
   }[tone];
   return (
-    <section className={`relative overflow-hidden rounded-hero p-6 ${cls}`}>
+    <section className={`relative isolate overflow-hidden rounded-hero p-6 ${cls}`}>
+      <Seal src={seal} onDark={tone === "brand"} />
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium opacity-85">{label}</p>
         {tag && <p className="truncate font-mono text-[11px] font-medium uppercase opacity-70">{tag}</p>}

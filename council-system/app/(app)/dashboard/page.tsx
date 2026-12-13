@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
-import { canView, isStaff, requireOrg } from "@/lib/auth";
+import { canView, isStaff, logoUrl, requireOrg } from "@/lib/auth";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
 import { clockLabel, finesDue } from "@/lib/attendance";
@@ -10,7 +10,7 @@ import { generateFines } from "@/app/(app)/events/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { CountUp } from "@/components/ui/count-up";
 import { LinkButton, PageHeader } from "@/components/ui/page";
-import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Section, Stat } from "@/components/dashboard/parts";
+import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Seal, Section, Stat } from "@/components/dashboard/parts";
 
 export const instant = false;
 
@@ -36,6 +36,7 @@ const card = "rounded-card bg-card shadow-card";
 
 export default async function DashboardPage() {
   const { fullName, role, memberId, semester, user, org } = await requireOrg();
+  const schoolLogo = logoUrl(org.primary_logo_path);
   const staff = canView(role); // officer view; advisers too, read-only
   const canAct = isStaff(role);
   const supabase = await createClient();
@@ -106,7 +107,8 @@ export default async function DashboardPage() {
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {memberId ? (
             <section className={`overflow-hidden rounded-hero bg-card shadow-card`}>
-              <div className={`p-[22px] ${owe > 0 ? "bg-owed-soft text-owed" : "bg-paid-soft text-paid"}`}>
+              <div className={`relative isolate overflow-hidden p-[22px] ${owe > 0 ? "bg-owed-soft text-owed" : "bg-paid-soft text-paid"}`}>
+                <Seal src={schoolLogo} />
                 <p className="text-[15px] font-bold">{owe > 0 ? "You owe" : "You are paid up"}</p>
                 <p className="text-[clamp(2.1rem,11vw,2.625rem)] leading-[1.05] font-extrabold tracking-[-0.03em] whitespace-nowrap tabular-nums md:text-[46px]">
                   <CountUp cents={owe} />
@@ -293,7 +295,7 @@ export default async function DashboardPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Hero label="Cash on hand" tag={semester?.name} cents={cash} note={`${formatPeso(weeks[13]!)} received this week`}>
+        <Hero label="Cash on hand" tag={semester?.name} cents={cash} seal={schoolLogo} note={`${formatPeso(weeks[13]!)} received this week`}>
           <div role="img" aria-label="Money received per week, last 14 weeks" className="mt-3.5 flex h-[72px] items-end gap-[5px]">
             {weeks.map((w, i) => (
               <span
