@@ -263,6 +263,51 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
+-- Door scanner: admin A scans D's card in and out; repeats are flagged; a made-up code is unknown; a plain
+-- member, another council and anon can't scan; scans are saved as 'scan' and audited.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
+insert into public.events (org_id, semester_id, name, date, officer_fine, member_fine, require_time_out)
+  select public.auth_org_id(), id, 'Scan Test', current_date, 0, 0, true from public.semesters where is_active;
+select set_config('test.scan_event', (select id::text from public.events where name = 'Scan Test'), true);
+do $$
+declare e uuid := current_setting('test.scan_event')::uuid; c text := current_setting('test.card_d');
+begin
+  if public.scan_card(e, c, true) ->> 'status' <> 'no_time_in' then raise exception 'Time Out before Time In not caught'; end if;
+  if public.scan_card(e, c) ->> 'status' <> 'in' then raise exception 'scan in failed'; end if;
+  if public.scan_card(e, c) ->> 'status' <> 'already_in' then raise exception 'double scan in not caught'; end if;
+  if public.scan_card(e, c, true) ->> 'status' <> 'out' then raise exception 'scan out failed'; end if;
+  if public.scan_card(e, c, true) ->> 'status' <> 'already_out' then raise exception 'double scan out not caught'; end if;
+  if public.scan_card(e, 'not-a-real-code') ->> 'status' <> 'unknown' then raise exception 'made-up card accepted'; end if;
+  if (select source from public.attendance where event_id = e) <> 'scan' then raise exception 'scan not saved as scan'; end if;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d"}', true);
+do $$ begin
+  perform public.scan_card(current_setting('test.scan_event')::uuid, current_setting('test.card_d'));
+  raise exception 'LEAK: member scanned a card';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b"}', true);
+do $$ begin
+  perform public.scan_card(current_setting('test.scan_event')::uuid, current_setting('test.card_d'));
+  raise exception 'LEAK: org B scanned into org A';
+exception when raise_exception then if sqlerrm like 'LEAK%' then raise; end if;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  perform public.scan_card(current_setting('test.scan_event')::uuid, current_setting('test.card_d'));
+  raise exception 'LEAK: anon scanned a card';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+do $$ begin
+  if not exists (select 1 from public.audit_log where table_name = 'attendance' and org_id = current_setting('test.org_a')::uuid
+                 and after ->> 'source' = 'scan') then
+    raise exception 'scan not in audit log';
+  end if;
+end $$;
+
 -- Signed out: the council picker lists Org A, but the organizations table itself stays closed.
 -- A receipt opens by its code (member 0002's ₱20), a made-up code shows nothing, and payments stay closed.
 select set_config('test.receipt', (select receipt_code from public.payments

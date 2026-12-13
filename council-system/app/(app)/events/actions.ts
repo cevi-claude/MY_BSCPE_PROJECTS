@@ -152,3 +152,27 @@ export async function deleteEvent(eventId: string): Promise<ActionState> {
   refreshAll();
   redirect("/events");
 }
+
+export type ScanResult = {
+  status: "in" | "out" | "already_in" | "already_out" | "no_time_in" | "unknown" | "locked" | "error";
+  message?: string;
+  name?: string;
+  id_number?: string;
+  section?: string | null;
+  active?: boolean;
+  time_in?: string | null;
+  time_out?: string | null;
+  late?: boolean;
+};
+
+// One door scan. The QR holds "cs1:{card code}"; anything else isn't a member card.
+// No refreshAll here: it would re-render on every scan, and the event page is dynamic anyway.
+export async function scanCard(eventId: string, raw: string, out: boolean): Promise<ScanResult> {
+  await requireRole("admin", "officer");
+  const code = typeof raw === "string" && raw.startsWith("cs1:") ? raw.slice(4) : "";
+  if (!UUID.test(eventId) || !/^[\w-]{8,64}$/.test(code)) return { status: "unknown" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("scan_card", { p_event: eventId, p_code: code, p_out: out === true });
+  if (error) return { status: "error", message: dbError(error) };
+  return data as ScanResult;
+}

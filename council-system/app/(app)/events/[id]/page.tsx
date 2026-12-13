@@ -10,7 +10,7 @@ import { EventForm, type EventFields } from "@/components/events/event-form";
 import { ImportAttendance } from "@/components/events/import-attendance";
 import { ActionButton } from "@/components/ui/action-button";
 import { LinkButton, PageHeader, Panel } from "@/components/ui/page";
-import { FileText, Pencil } from "lucide-react";
+import { FileText, Pencil, ScanLine } from "lucide-react";
 import { deleteEvent, generateFines, undoFines } from "../actions";
 
 export const instant = false;
@@ -94,6 +94,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
         sub={[event.venue, event.late_after && `Late after ${clockLabel(event.late_after)}`, event.require_time_out && "Time Out required"].filter(Boolean).join(" · ")}
         actions={
           <>
+            {!event.locked && canEdit && <LinkButton href={`/events/${event.id}/scan`} icon={ScanLine} variant="primary">Scan cards</LinkButton>}
             <LinkButton href={`/reports/attendance/${event.id}`} icon={FileText}>Report</LinkButton>
             {!event.locked && canEdit && (
               <Panel label="Edit" icon={Pencil} variant="outline" wide={false}>
