@@ -10,6 +10,7 @@ import { generateFines } from "@/app/(app)/events/actions";
 import { ActionButton } from "@/components/ui/action-button";
 import { CountUp } from "@/components/ui/count-up";
 import { LinkButton, PageHeader } from "@/components/ui/page";
+import { ReceiptLink } from "@/components/finance/receipt-actions";
 import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Seal, Section, Stat } from "@/components/dashboard/parts";
 
 export const instant = false;
@@ -76,7 +77,7 @@ export default async function DashboardPage() {
           .eq("semester_id", sem).eq("fines_generated", false).lt("date", today).order("date").limit(5)
       : none,
     staff && semester ? supabase.from("officer_terms").select("member_id, position").eq("semester_id", semester.id) : none,
-    !staff && memberId ? supabase.from("payments").select("amount, paid_at, receipt_no").eq("member_id", memberId).eq("type", "payment").order("paid_at", { ascending: false }).limit(1) : none,
+    !staff && memberId ? supabase.from("payments").select("amount, paid_at, receipt_no, receipt_code").eq("member_id", memberId).eq("type", "payment").order("paid_at", { ascending: false }).limit(1) : none,
   ]);
 
   const s = (semSum ?? EMPTY) as Summary;
@@ -135,6 +136,7 @@ export default async function DashboardPage() {
                   <span className="min-w-0 flex-1 text-sm font-semibold">
                     {last.receipt_no ? <span className="font-mono">OR {last.receipt_no}</span> : "Last payment"} · {formatPeso(toCents(last.amount))} · {formatDate(last.paid_at)}
                   </span>
+                  <ReceiptLink code={last.receipt_code} />
                 </div>
               )}
             </section>

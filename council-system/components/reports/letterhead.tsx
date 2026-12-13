@@ -4,7 +4,9 @@ const generated = () =>
   new Intl.DateTimeFormat("en-PH", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Manila" }).format(new Date());
 
 // Report header: school logo · school, address, org, title · department logo.
-export function Letterhead({ org, title, subtitle, stamp = true }: { org: Org; title: string; subtitle?: string; stamp?: boolean }) {
+type HeadOrg = Pick<Org, "name" | "school_name" | "address" | "primary_logo_path" | "secondary_logo_path">;
+
+export function Letterhead({ org, title, subtitle, stamp = true }: { org: HeadOrg; title: string; subtitle?: string; stamp?: boolean }) {
   const logo = (path: string | null) =>
     path ? (
       // eslint-disable-next-line @next/next/no-img-element -- small public logo; must print reliably

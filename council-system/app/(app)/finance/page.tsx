@@ -3,6 +3,7 @@ import { HandHeart, Plus } from "lucide-react";
 import { isStaff, requireRole } from "@/lib/auth";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { nextReceipt } from "@/lib/form";
+import { ReceiptLink } from "@/components/finance/receipt-actions";
 import { createClient } from "@/lib/supabase/server";
 import { ChargeForm, type MemberOption } from "@/components/finance/charge-form";
 import { ContributionForm } from "@/components/finance/contribution-form";
@@ -22,6 +23,7 @@ type Payment = {
   description: string | null;
   member_id: string | null;
   receipt_no: string | null;
+  receipt_code: string;
   obligation: { type: string; description: string | null } | null;
   receiver: { full_name: string | null; member: { full_name: string } | null } | null;
 };
@@ -36,7 +38,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
   const supabase = await createClient();
   let paymentsQuery = supabase
     .from("payments")
-    .select("id, amount, paid_at, type, description, member_id, receipt_no, obligation:obligations(type, description), receiver:profiles(full_name, member:members(full_name))")
+    .select("id, amount, paid_at, type, description, member_id, receipt_no, receipt_code, obligation:obligations(type, description), receiver:profiles(full_name, member:members(full_name))")
     .eq("type", tab === "contrib" ? "contribution" : "payment")
     .order("paid_at", { ascending: false });
   if (all !== "1") paymentsQuery = paymentsQuery.limit(PAGE);
@@ -135,6 +137,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
                   end={
                     <span className="flex items-center gap-1">
                       <span className="font-bold whitespace-nowrap text-paid tabular-nums">{formatPeso(toCents(p.amount))}</span>
+                      <ReceiptLink code={p.receipt_code} />
                       {isAdmin && <DeleteButton action={deletePayment.bind(null, p.id)} confirmText={tab === "contrib" ? "Delete this contribution?" : "Delete this payment? The charge becomes unpaid again."} />}
                     </span>
                   }

@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ChargeForm } from "@/components/finance/charge-form";
 import { ChargeCards, type BalanceRow } from "@/components/finance/charge-cards";
 import { RecordPayment } from "@/components/finance/record-payment";
+import { ReceiptLink } from "@/components/finance/receipt-actions";
 import { MemberForm, type MemberFields } from "@/components/members/member-form";
 import { Chip, DateTile, Hero, IconTile, Initials, List, Row, Section } from "@/components/dashboard/parts";
 import { Panel } from "@/components/ui/page";
@@ -25,6 +26,7 @@ type Paid = {
   amount: number;
   paid_at: string;
   receipt_no: string | null;
+  receipt_code: string;
   obligation: { type: string; description: string | null } | null;
   receiver: { full_name: string | null; member: { full_name: string } | null } | null;
 };
@@ -46,7 +48,7 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
     supabase.from("attendance").select("event_id, time_in, time_out, source").eq("member_id", id),
     supabase
       .from("payments")
-      .select("id, amount, paid_at, receipt_no, obligation:obligations(type, description), receiver:profiles(full_name, member:members(full_name))")
+      .select("id, amount, paid_at, receipt_no, receipt_code, obligation:obligations(type, description), receiver:profiles(full_name, member:members(full_name))")
       .eq("member_id", id)
       .eq("type", "payment")
       .order("paid_at", { ascending: false }),
@@ -150,7 +152,12 @@ export default async function MemberPage({ params }: PageProps<"/members/[id]">)
                   icon={<IconTile icon={HandCoins} tone="paid" />}
                   title={[TYPE_LABEL[p.obligation?.type ?? ""] ?? "Payment", p.obligation?.description].filter(Boolean).join(" · ")}
                   sub={[formatDate(p.paid_at), p.receipt_no && `OR ${p.receipt_no}`, by && `by ${by}`].filter(Boolean).join(" · ")}
-                  end={<span className="font-bold whitespace-nowrap text-paid tabular-nums">{formatPeso(toCents(p.amount))}</span>}
+                  end={
+                    <span className="flex items-center gap-1">
+                      <span className="font-bold whitespace-nowrap text-paid tabular-nums">{formatPeso(toCents(p.amount))}</span>
+                      <ReceiptLink code={p.receipt_code} />
+                    </span>
+                  }
                 />
               );
             })}

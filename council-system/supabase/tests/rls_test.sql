@@ -229,7 +229,22 @@ end $$;
 reset role;
 
 -- Signed out: the council picker lists Org A, but the organizations table itself stays closed.
+-- A receipt opens by its code (member 0002's ₱20), a made-up code shows nothing, and payments stay closed.
+select set_config('test.receipt', (select receipt_code from public.payments
+  where org_id = current_setting('test.org_a')::uuid and amount = 20), true);
 set local role anon;
+do $$
+declare r jsonb := public.get_receipt(current_setting('test.receipt'));
+begin
+  if (r ->> 'total')::numeric is distinct from 20 or r #>> '{member,id_number}' is distinct from '0002' then
+    raise exception 'receipt wrong: %', r;
+  end if;
+  if public.get_receipt('not-a-real-code') is not null then raise exception 'LEAK: made-up receipt code returned data'; end if;
+  begin
+    if exists (select 1 from public.payments) then raise exception 'LEAK: anon reads payments'; end if;
+  exception when insufficient_privilege then null;
+  end;
+end $$;
 do $$ begin
   if not exists (select 1 from public.list_councils() where id = current_setting('test.org_a')::uuid) then
     raise exception 'council picker does not list org A';
