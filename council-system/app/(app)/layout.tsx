@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div data-brand style={theme} className="flex min-h-full flex-1 bg-background text-foreground print:bg-white">
       <Sidebar org={org} logo={logo} role={role} due={due} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar logo={logo} short={org.short_name} me={me} semester={semester?.name ?? null} canSeeSemesters={role !== "member"} />
+        <TopBar role={role} logo={logo} short={org.short_name} me={me} semester={semester?.name ?? null} canSeeSemesters={role !== "member"} />
         <main className="w-full flex-1 p-4 pb-28 md:px-8 md:py-7 print:p-0">{children}</main>
       </div>
       <BottomNav role={role} />

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronLeft, Ellipsis, LogOut } from "lucide-react";
+import { ChevronLeft, Ellipsis, LogOut, Search } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import type { Role } from "@/lib/auth";
 import { NAV_GROUPS, backFor, canSee, isActive, tabsFor } from "./nav-items";
 import { NightToggle } from "./night-toggle";
+import { SearchDialog, SearchPill } from "./search-dialog";
 
 const glass = "bg-glass backdrop-blur-[16px] backdrop-saturate-[1.4]";
 
@@ -66,7 +67,8 @@ export function SidebarLinks({ role, due }: { role: Role; due: number }) {
 
 // Glass top bars. Phone: logo (or a back chevron on sub-pages), council name, avatar.
 // Desktop: back pill on sub-pages, the active semester, and who is signed in.
-export function TopBar({ logo, short, me, semester, canSeeSemesters }: {
+export function TopBar({ logo, short, me, semester, canSeeSemesters, role }: {
+  role: Role;
   logo: string | null;
   short: string;
   me: Me;
@@ -74,6 +76,7 @@ export function TopBar({ logo, short, me, semester, canSeeSemesters }: {
   canSeeSemesters: boolean;
 }) {
   const back = backFor(usePathname());
+  const [searching, setSearching] = useState(false);
   const semClass = "inline-flex h-[42px] items-center rounded-full bg-brand-soft px-3.5 text-[13px] font-bold text-brand-strong";
   return (
     <>
@@ -92,6 +95,9 @@ export function TopBar({ logo, short, me, semester, canSeeSemesters }: {
           </p>
           <p className="truncate font-serif text-base leading-tight font-bold text-brand-strong">{short}</p>
         </div>
+        <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="grid size-11 flex-none place-items-center rounded-full text-muted-foreground hover:bg-muted">
+          <Search className="size-5" aria-hidden />
+        </button>
         <Avatar me={me} />
       </header>
 
@@ -101,6 +107,7 @@ export function TopBar({ logo, short, me, semester, canSeeSemesters }: {
             <ChevronLeft className="size-4" aria-hidden /> {back.label}
           </Link>
         )}
+        <SearchPill onOpen={() => setSearching(true)} />
         <div className="flex-1" />
         {semester && (canSeeSemesters ? <Link href="/semesters" className={semClass}>{semester}</Link> : <span className={semClass}>{semester}</span>)}
         <div className="flex items-center gap-2.5">
@@ -117,6 +124,7 @@ export function TopBar({ logo, short, me, semester, canSeeSemesters }: {
           </form>
         </div>
       </header>
+      <SearchDialog role={role} open={searching} setOpen={setSearching} />
     </>
   );
 }
