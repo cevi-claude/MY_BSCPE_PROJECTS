@@ -30,7 +30,7 @@ export function ForgotPasswordForm() {
           <Status state={state} />
           <Button type="submit" className="h-12 rounded-[14px] text-[15px] font-bold" disabled={pending}>{pending ? "Sending…" : "Send reset link"}</Button>
           <p className="text-center text-sm text-muted-foreground">
-            <Link href="/login" className="-my-3 inline-flex min-h-11 items-center font-bold text-brand-strong underline-offset-4 hover:underline">Back to sign in</Link>
+            <Link href="/login?signin=1" className="-my-3 inline-flex min-h-11 items-center font-bold text-brand-strong underline-offset-4 hover:underline">Back to sign in</Link>
           </p>
         </form>
       </CardContent>

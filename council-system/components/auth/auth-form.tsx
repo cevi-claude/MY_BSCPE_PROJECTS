@@ -8,14 +8,27 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+const INTENT = {
+  new: {
+    title: "Create an account for a new council",
+    note: "Next you'll set up the council: its name, school, logos, colour and officer positions.",
+  },
+  join: {
+    title: "Join your council",
+    note: "Use the email your council's officers put on the member list. Once you confirm it, you're connected to your council automatically.",
+  },
+};
+
+// intent: which choice on the sign-in page brought them here (signup only).
+export function AuthForm({ mode, intent }: { mode: "login" | "signup"; intent?: keyof typeof INTENT }) {
   const [state, action, pending] = useActionState(mode === "login" ? signIn : signUp, null);
   const isSignup = mode === "signup";
 
   return (
     <Card className="w-full max-w-[400px]">
       <CardHeader>
-        <CardTitle>{isSignup ? "Create an account" : "Sign in"}</CardTitle>
+        <CardTitle>{isSignup ? (intent ? INTENT[intent].title : "Create an account") : "Sign in"}</CardTitle>
+        {isSignup && intent && <p className="text-sm text-muted-foreground">{INTENT[intent].note}</p>}
       </CardHeader>
       <CardContent>
         <form action={action} className="flex flex-col gap-4">
@@ -52,12 +65,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <Button type="submit" className="h-12 rounded-[14px] text-[15px] font-bold" disabled={pending}>
             {pending ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
           </Button>
-          <p className="text-center text-sm text-muted-foreground">
-            {isSignup ? "Already have an account? " : "New here? "}
-            <Link href={isSignup ? "/login" : "/signup"} className="-my-3 inline-flex min-h-11 items-center font-bold text-brand-strong underline-offset-4 hover:underline">
-              {isSignup ? "Sign in" : "Create an account"}
-            </Link>
-          </p>
+          {/* Sign in lives under the two choices on /login, so only sign-up needs a way back. */}
+          {isSignup && (
+            <p className="text-center text-sm text-muted-foreground">
+              Already have an account?{" "}
+              <Link href="/login?signin=1" className="-my-3 inline-flex min-h-11 items-center font-bold text-brand-strong underline-offset-4 hover:underline">
+                Sign in
+              </Link>
+            </p>
+          )}
         </form>
       </CardContent>
     </Card>
