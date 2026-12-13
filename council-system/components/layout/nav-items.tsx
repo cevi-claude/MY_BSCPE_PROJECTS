@@ -1,6 +1,6 @@
 import {
   CalendarDays, ChartColumn, History, House, LucideIcon, Megaphone, Receipt, ScrollText, Settings,
-  Bell, CalendarClock, UserCog, Users, Wallet,
+  Bell, CalendarClock, IdCard, UserCog, Users, Wallet,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
 
@@ -9,7 +9,13 @@ export type NavItem = { href: string; label: string; short?: string; icon: Lucid
 // One source for the desktop sidebar (grouped) and the phone tab bar + "More" sheet.
 // Who sees a link mirrors the page guards and RLS; hiding it just avoids dead ends.
 export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
-  { title: "Overview", items: [{ href: "/dashboard", label: "Home", icon: House, min: "member" }] },
+  {
+    title: "Overview",
+    items: [
+      { href: "/dashboard", label: "Home", icon: House, min: "member" },
+      { href: "/card", label: "My card", short: "Card", icon: IdCard, min: "member" },
+    ],
+  },
   {
     title: "Money",
     items: [
@@ -51,7 +57,7 @@ export const canSee = (item: NavItem, role: Role) =>
 // Phone tab bar: the 3-4 places each role visits most; everything else lives under "More".
 const TABS: Record<"staff" | "member", string[]> = {
   staff: ["/dashboard", "/events", "/finance", "/members"],
-  member: ["/dashboard", "/announcements", "/resolutions"],
+  member: ["/dashboard", "/card", "/announcements", "/resolutions"],
 };
 const ALL = NAV_GROUPS.flatMap((g) => g.items);
 export const tabsFor = (role: Role) =>

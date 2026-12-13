@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight, QrCode } from "lucide-react";
 import { canView, isStaff, logoUrl, requireOrg } from "@/lib/auth";
 import { formatDate, formatPeso, toCents, TYPE_LABEL } from "@/lib/format";
 import { NO_SEMESTER, todayManila } from "@/lib/form";
@@ -146,6 +146,18 @@ export default async function DashboardPage() {
             </p>
           )}
           <div className="grid gap-4">
+            {memberId && (
+              <Link href="/card" className="relative isolate flex items-center gap-4 overflow-hidden rounded-hero bg-(image:--hero) p-5 text-primary-foreground shadow-hero">
+                <span className="grid size-14 flex-none place-items-center rounded-2xl bg-white text-neutral-900">
+                  <QrCode className="size-8" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-bold">My member card</span>
+                  <span className="block text-[13px] opacity-80">Show it at the door to be scanned in.</span>
+                </span>
+                <ChevronRight className="size-5 flex-none opacity-80" aria-hidden />
+              </Link>
+            )}
             <Section title="Coming up">
               <List empty="No upcoming events.">
                 {(upcoming ?? []).map((e) => (

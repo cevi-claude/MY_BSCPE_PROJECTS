@@ -228,6 +228,41 @@ do $$ begin
 end $$;
 reset role;
 
+-- Member cards: D (0002) and C (0001) each get their own code, the same one every time; nobody can list
+-- codes; admin A has no member record, so no card.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d"}', true);
+select set_config('test.card_d', public.my_card_code(), true);
+do $$ begin
+  if current_setting('test.card_d') = '' or public.my_card_code() <> current_setting('test.card_d') then
+    raise exception 'member card code missing or not stable';
+  end if;
+  begin
+    if exists (select 1 from public.member_cards) then raise exception 'LEAK: member lists card codes'; end if;
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c"}', true);
+do $$ begin
+  if public.my_card_code() = current_setting('test.card_d') then raise exception 'LEAK: two members share a card code'; end if;
+  begin
+    if exists (select 1 from public.member_cards) then raise exception 'LEAK: officer lists card codes'; end if;
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a"}', true);
+do $$ begin
+  if public.my_card_code() is not null then raise exception 'admin without a member record got a card'; end if;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  perform public.my_card_code();
+  raise exception 'LEAK: anon called my_card_code';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
 -- Signed out: the council picker lists Org A, but the organizations table itself stays closed.
 -- A receipt opens by its code (member 0002's ₱20), a made-up code shows nothing, and payments stay closed.
 select set_config('test.receipt', (select receipt_code from public.payments
