@@ -20,7 +20,8 @@ const INTENT = {
 };
 
 // intent: which choice on the sign-in page brought them here (signup only).
-export function AuthForm({ mode, intent }: { mode: "login" | "signup"; intent?: keyof typeof INTENT }) {
+// council: short name of the council picked on the Join path, used in the note.
+export function AuthForm({ mode, intent, council }: { mode: "login" | "signup"; intent?: keyof typeof INTENT; council?: string }) {
   const [state, action, pending] = useActionState(mode === "login" ? signIn : signUp, null);
   const isSignup = mode === "signup";
 
@@ -28,7 +29,13 @@ export function AuthForm({ mode, intent }: { mode: "login" | "signup"; intent?: 
     <Card className="w-full max-w-[400px]">
       <CardHeader>
         <CardTitle>{isSignup ? (intent ? INTENT[intent].title : "Create an account") : "Sign in"}</CardTitle>
-        {isSignup && intent && <p className="text-sm text-muted-foreground">{INTENT[intent].note}</p>}
+        {isSignup && intent && (
+          <p className="text-sm text-muted-foreground">
+            {council
+              ? `Use the email ${council}'s officers put on the member list. Once you confirm it, you're in ${council} automatically.`
+              : INTENT[intent].note}
+          </p>
+        )}
       </CardHeader>
       <CardContent>
         <form action={action} className="flex flex-col gap-4">

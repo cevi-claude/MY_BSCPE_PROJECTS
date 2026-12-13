@@ -228,5 +228,18 @@ do $$ begin
 end $$;
 reset role;
 
+-- Signed out: the council picker lists Org A, but the organizations table itself stays closed.
+set local role anon;
+do $$ begin
+  if not exists (select 1 from public.list_councils() where id = current_setting('test.org_a')::uuid) then
+    raise exception 'council picker does not list org A';
+  end if;
+  begin
+    if (select count(*) from public.organizations) <> 0 then raise exception 'LEAK: anon reads organizations'; end if;
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 do $$ begin raise notice 'RLS OK'; end $$;
 rollback;

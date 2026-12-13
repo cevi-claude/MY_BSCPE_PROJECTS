@@ -1,8 +1,37 @@
+import Link from "next/link";
+import { logoUrl } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 import { AuthForm } from "@/components/auth/auth-form";
+import { CouncilMark, CouncilPicker, type Council } from "@/components/auth/council-picker";
 
 export const instant = false;
 
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
-  const { intent } = await searchParams;
-  return <AuthForm mode="signup" intent={intent === "new" ? "new" : intent === "join" ? "join" : undefined} />;
+  const { intent, council } = await searchParams;
+  if (intent !== "join") return <AuthForm mode="signup" intent={intent === "new" ? "new" : undefined} />;
+
+  // Public list (list_councils is granted to signed-out visitors): names, school, logo, colour only.
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("list_councils");
+  const rows = (data ?? []) as (Omit<Council, "logo"> & { primary_logo_path: string | null })[];
+  const councils: Council[] = rows.map((c) => ({ ...c, logo: logoUrl(c.primary_logo_path) }));
+  const picked = councils.find((c) => c.id === council);
+  if (!picked) return <CouncilPicker councils={councils} />;
+
+  // Picking only frames the page: joining itself still goes by the email on that council's member list.
+  return (
+    <>
+      <div className="flex w-full max-w-[400px] items-center gap-3 rounded-card bg-card p-3 pr-2 shadow-card">
+        <CouncilMark c={picked} />
+        <span className="grid min-w-0 flex-1">
+          <span className="text-[15px] leading-snug font-bold">{picked.name}</span>
+          <span className="truncate text-[13px] text-muted-foreground">{picked.school_name}</span>
+        </span>
+        <Link href="/signup?intent=join" className="inline-flex h-10 flex-none items-center rounded-full bg-brand-soft px-3.5 text-[13px] font-bold text-brand-strong">
+          Change
+        </Link>
+      </div>
+      <AuthForm mode="signup" intent="join" council={picked.short_name} />
+    </>
+  );
 }
