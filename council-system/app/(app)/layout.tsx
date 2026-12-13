@@ -34,7 +34,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       : 0,
   ]);
   const me = { name: fullName, initials: initials(fullName), position: term?.position ?? ROLE_LABEL[role] };
-  const logo = logoUrl(org.primary_logo_path);
+  // Council (secondary) logo first; the school's (primary) when the council has none.
+  const logo = logoUrl(org.secondary_logo_path) ?? logoUrl(org.primary_logo_path);
   // Any brand colour works: tint, hero and night shades are mixed from it in app/globals.css.
   const theme = brandVars(brandPalette(org.brand_color)) as CSSProperties;
 
