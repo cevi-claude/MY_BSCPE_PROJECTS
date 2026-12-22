@@ -5,8 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { SemesterForm } from "@/components/semesters/semester-form";
 import { Chip, List } from "@/components/dashboard/parts";
 import { ActionButton } from "@/components/ui/action-button";
-import { PageHeader, Panel } from "@/components/ui/page";
-import { Pencil, Plus } from "lucide-react";
+import { LinkButton, PageHeader, Panel } from "@/components/ui/page";
+import { FileText, Pencil, Plus } from "lucide-react";
 import { deleteSemester, setActiveSemester } from "./actions";
 
 export const instant = false;
@@ -73,6 +73,7 @@ export default async function SemestersPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {s.is_active && <Chip tone="paid">Active</Chip>}
+                <LinkButton href={`/reports/wrap-up?semester=${s.id}`} icon={FileText}>Wrap-up</LinkButton>
                 {isAdmin && !s.is_active && (
                   <ActionButton
                     action={setActiveSemester.bind(null, s.id)}

@@ -234,6 +234,13 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  /* The page background fills the paper's margins: white, even when printing from night mode. */
+  :root.dark {
+    color-scheme: light;
+  }
+  body {
+    background: #fff;
+  }
   tr,
   img {
     break-inside: avoid;

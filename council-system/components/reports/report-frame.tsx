@@ -4,10 +4,11 @@ const TABS = [
   ["financial", "Financial", "/reports/financial"],
   ["unpaid", "Unpaid", "/reports/unpaid"],
   ["attendance", "Attendance", "/reports"],
+  ["wrap-up", "Wrap-up", "/reports/wrap-up"],
 ] as const;
 export type ReportTab = (typeof TABS)[number][0];
 
-// Switch between the three reports. Attendance lists the semester's events to pick from.
+// Switch between the reports. Attendance lists the semester's events to pick from.
 export function ReportTabs({ current }: { current: ReportTab }) {
   return (
     <nav aria-label="Reports" className="flex w-full gap-1 overflow-x-auto rounded-[14px] bg-muted p-1 sm:w-auto print:hidden">
@@ -16,7 +17,7 @@ export function ReportTabs({ current }: { current: ReportTab }) {
           key={k}
           href={href}
           aria-current={k === current ? "page" : undefined}
-          className="flex h-10 flex-1 items-center justify-center rounded-[10px] px-3.5 text-sm font-bold whitespace-nowrap text-muted-foreground sm:flex-none aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_1px_3px_rgb(20_23_31/0.12)]"
+          className="flex h-10 flex-1 items-center justify-center rounded-[10px] px-2 text-sm sm:px-3.5 font-bold whitespace-nowrap text-muted-foreground sm:flex-none aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_1px_3px_rgb(20_23_31/0.12)]"
         >
           {label}
         </Link>
